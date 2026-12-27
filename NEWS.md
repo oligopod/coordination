@@ -1,3 +1,9 @@
+# coordination 0.1.1.9007
+
+- Select the simultaneous cooperation stage of a Bertrand pricing agreement
+  with `coalition_spec()` in a supply network. Product IDs identify covered
+  products independently of ownership.
+
 # coordination 0.1.1.9006
 
 - Use `pre = TRUE` for the state immediately before a counterfactual step and
