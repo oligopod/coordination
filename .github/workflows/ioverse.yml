@@ -34,5 +34,5 @@ jobs:
       # Test this coordinated API change before its dependencies reach R-universe.
       extras: >-
         ${{ github.event.pull_request.number == 5
-            && 'any::MASS, github::oligopod/antitrust@7dfc49f818a3fa19d1dac76888ecd36e9d73c5eb'
+            && 'any::MASS, github::oligopod/antitrust@08e45b8789492c25aa32fdbbeaa2074e09ee7057'
             || 'any::MASS' }}
