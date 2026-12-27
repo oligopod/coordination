@@ -23,8 +23,11 @@
 #' Use a negative coefficient for output demand in \code{ple_equilibrium()}.}
 #' \item{Roles}{Use firm IDs in constructors. In shared scenarios, named
 #' ownership changes use product labels.}
-#' \item{Coalitions}{Supply product indices. PLE requires entire portfolios.
-#' Grim Trigger allows partial coverage and evaluates whole-firm deviations.}
+#' \item{Coalitions}{Supply product indices for PLE and Grim Trigger.
+#' PLE requires entire portfolios. Grim Trigger allows partial coverage and
+#' evaluates whole-firm deviations. Network agreements with
+#' \code{\link{coalition_spec}()} use product IDs and cover each participating
+#' firm's entire portfolio in the final market.}
 #' \item{Patience}{PLE accepts a common factor or a vector named by owner.
 #' Grim Trigger expects one entry per product.}
 #' \item{Shares}{The role games take unconditional quantity shares and inside

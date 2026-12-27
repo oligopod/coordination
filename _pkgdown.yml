@@ -53,6 +53,8 @@ reference:
   - ple_equilibrium
   - leadership-results
   - PriceLeadership-Classes
+- title: Joint pricing in supply networks
+  contents: coalition_spec
 - title: Repeated-game sustainability
   contents: GrimTrigger-methods
 - title: Strategic leaders and followers

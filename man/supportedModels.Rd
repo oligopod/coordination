@@ -5,7 +5,10 @@
 \description{List supported combinations without constructing a game.}
 \details{Use \code{\link{role_spec}()} with \code{\link{calibrate_model}()} to fit
 a Stackelberg or core-fringe baseline. Use \code{\link{compare}()} to
-compare solved role games or changes along their counterfactual paths.}
+compare solved role games or changes along their counterfactual paths.
+\code{\link{coalition_spec}()} provides a joint pricing rule to a supply
+network. The network handles fitting, simulation and equilibrium checks.
+The capability flags describe direct calls in this package.}
 \value{One row per demand, conduct and interface. Calibration means observed
 inputs are supported. Specification means demand and costs can both be supplied.
 ALM refers to accepted static markets for Grim Trigger. Ownership, cost and

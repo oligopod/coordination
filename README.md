@@ -12,6 +12,12 @@ model firms that move in sequence or face a competitive fringe.
 
 Start with [Leadership, coordination and merger effects](vignettes/coordination.Rmd) to choose a game. Run `coordination::supportedModels()` for a table of interfaces and supported changes.
 
+For simultaneous coordinated pricing in a [supply network](https://oligopod.github.io/vertical/),
+pass `models = list(retail = coordination::coalition_spec("logit", c("cola", "tea")))`
+to `vertical::supply_chain()`. Include all products of the participating firms
+in that market. This solves the cooperation stage. The separate Grim Trigger
+analysis evaluates the incentive to deviate in a standalone market.
+
 ## Installation
 
 In a fresh R session, install from [R-universe](https://oligopod.r-universe.dev/packages).

@@ -11,7 +11,9 @@ supportedModels <- function() {
     conduct = rep(c("price_leadership", "grim_trigger"), c(3, 6)),
     interface = c("ple", "ple.blp", "ple_equilibrium", rep("calcProducerSurplusGrimTrigger", 6)),
     input = c("observations", "observations and slopes", "primitives", rep("Bertrand market", 6)))
-  m <- rbind(roles, other)
+  joint <- data.frame(demand = c("logit", "logit_nests", "ces", "ces_nests"),
+    conduct = "joint_pricing", interface = "coalition_spec", input = "network product IDs")
+  m <- rbind(roles, other, joint)
   m$calibrate <- m$interface %in% c("stackelberg", "core_fringe", "ple", "ple.blp")
   m$specify <- m$interface == "ple_equilibrium"
   m$alm <- m$conduct == "grim_trigger" & m$demand %in% c("logit", "logit_nests", "ces")
@@ -26,6 +28,8 @@ supportedModels <- function() {
     ifelse(m$conduct == "price_leadership", "leader_optimum", "none"))
   m$diagnostics <- ifelse(m$path, "role residuals",
     ifelse(m$conduct == "grim_trigger", "portfolio incentives", "pricing and incentives"))
+  m$validation[m$interface == "coalition_spec"] <- "network_pricing"
+  m$diagnostics[m$interface == "coalition_spec"] <- "network residuals"
   m
 }
 

@@ -150,7 +150,7 @@ setMethod(
     if (anyNA(discount[involved])) stop("Missing discount factor for a participating firm's portfolio")
     if (isCollusion) {
       original <- object@ownerPre
-      object@ownerPre[originalCoalition, originalCoalition] <- 1
+      object@ownerPre <- .coalition_control(object@ownerPre, originalCoalition)
       grim_check_joint_pricing(object, object@ownerPre)
       retained <- antitrust::getRetention(object, TRUE)
       if (any(object@ownerPre != 0 & outer(retained, retained, "!=")))
@@ -183,7 +183,7 @@ setMethod(
     # Re-solve punishment under actual ownership, including after recalibration.
     pooled <- object
     ownership <- methods::slot(pooled, field)
-    ownership[coalition, coalition] <- 1
+    ownership <- .coalition_control(ownership, coalition)
     grim_check_joint_pricing(object, ownership[active, active, drop = FALSE])
     punishment <- profit(calcPrices(object, pre, subset = active, ...))
     methods::slot(pooled, field) <- ownership
