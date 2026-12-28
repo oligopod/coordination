@@ -46,7 +46,9 @@ articles:
   - role-games
 reference:
 - title: Example markets
-  contents: millerCoors
+  contents:
+  - millerCoors
+  - millerCoorsReplication
 - title: Price leadership
   contents:
   - PriceLeadership-Functions

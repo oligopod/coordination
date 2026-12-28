@@ -24,15 +24,16 @@ InBev (ABI) leads the domestic brewers in setting a common markup above
 Bertrand prices. Modelo and Heineken remain outside the coalition.
 }
 \details{
-The example compares the common markup before and after the joint
-venture. As in Table 1, the outside option accounts for half the market.
-The example fits a simple Logit model with a common timing parameter and
-holds marginal costs constant.
+The example compares two calibrations with the same outside share
+of one half. Under simple Logit, ABI's constraint binds before and
+after the merger. Bertrand punishment becomes less costly for ABI
+and the sustainable premium falls from 0.95 to 0.86 dollars.
 
-The paper uses nested demand and additional calibration targets,
-including diversion between domestic and foreign beers. Compare the
-fitted markups with the paper's estimates for the scenario without
-efficiency gains. Both sets of estimates are model predictions.
+Under the two-level nested Logit, the constraint switches from Molson
+Coors to MillerCoors. The premium rises. The nested calibration also
+uses market elasticity and domestic-to-import diversion. Comparing the
+two fits cannot isolate the effect of nesting alone. All premiums are
+model predictions above each scenario's own Bertrand benchmark.
 
 On June 5, 2008, the DOJ announced it had closed its investigation of the
 proposed US joint venture without a challenge.
@@ -43,15 +44,17 @@ d <- millerCoors
 fit <- with(d, ple(prices = price, shares = share * 0.5,
   margins = 1 - cost / price, ownerPre = brewer, ownerPost = post,
   coalitionPre = 1:3, coalitionPost = 1:3, leader = "ABI"))
-fitted <- vapply(c(TRUE, FALSE), function(pre) {
+simple <- vapply(c(TRUE, FALSE), function(pre) {
   calcSupermarkup(fit, pre = pre, constrained = TRUE)
 }, numeric(1))
-data.frame(period = c("Before", "After"), fitted, paper = c(1.20, 1.73))
+nested <- millerCoorsReplication()$summary
+data.frame(period = c("Before", "After"), simple,
+           nested = nested$supermarkup[1:2], paper = c(1.20, 1.73))
 }
 \references{
 \insertAllCited{}
 }
 \seealso{
-\code{\link{ple}}, \code{\link{calcSupermarkup}}
+\code{\link{millerCoorsReplication}}, \code{\link{ple}}, \code{\link{calcSupermarkup}}
 }
 \keyword{datasets}

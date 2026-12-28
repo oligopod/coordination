@@ -1,3 +1,8 @@
+# coordination 0.1.1.9008
+
+- Reproduce the MillerCoors price leadership results with two-level nested
+  Logit and compare the binding firms with the simple Logit example.
+
 # coordination 0.1.1.9007
 
 - Select the simultaneous cooperation stage of a Bertrand pricing agreement
