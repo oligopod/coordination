@@ -35,6 +35,11 @@ uses market elasticity and domestic-to-import diversion. Comparing the
 two fits cannot isolate the effect of nesting alone. All premiums are
 model predictions above each scenario's own Bertrand benchmark.
 
+Mansley et al. use nested Logit. The
+\href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/miller.md}{independent MillerCoors check}
+compares both models with and without assigning ABI's marginal costs to
+the merging products. It shows which brewer limits the premium in each case.
+
 On June 5, 2008, the DOJ announced it had closed its investigation of the
 proposed US joint venture without a challenge.
 \href{https://www.justice.gov/archive/opa/pr/2008/June/08-ag-503.html}{DOJ closing statement}.
