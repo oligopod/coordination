@@ -76,12 +76,16 @@ core_fringe_residuals(object, pre = TRUE, prices = NULL)
   \item{alpha}{Optional positive Logit magnitude. A signed output coefficient of
   -1.5 requires \code{alpha = 1.5}. The model uses a negative signed slope for
   output demand and a positive slope for input supply. Omit to fit from margins.}
-  \item{gamma}{Optional CES elasticity greater than one.}
+  \item{gamma}{Optional fixed CES elasticity greater than one. Search bounds
+    apply when gamma is estimated from margins.}
   \item{price_domain}{Input Logit Bertrand and Cournot default to finite real counterfactual rates.
 Set \code{price_domain = "positive"} to require positive rates.
 Output markets and CES use the positive domain.}
   \item{control.slopes,control.equ}{Optional named calibration and solver
-    controls.}
+    controls. To estimate CES elasticity, set search limits with
+    \code{control.slopes = list(lower = ..., upper = ...)}. The limits must
+    satisfy \code{1 < lower < upper}. The upper limit defaults to 100 and
+    the lower limit is just above one. A fit at either bound issues a warning.}
   \item{object}{A \code{CoreFringeLogit} or \code{CoreFringeCES} object.}
   \item{pre}{Select the state immediately before (TRUE) or after (FALSE) the current step.}
   \item{...}{Reserved arguments.}
@@ -90,6 +94,14 @@ Output markets and CES use the positive domain.}
   \code{core_fringe} returns a \code{CoreFringeLogit} or
   \code{CoreFringeCES} object. The simulation and residual helpers return an
   object or a list with equilibrium and role-specific diagnostics.
+
+  For CES, \code{object@diagnostics$calibration} records the weighted sum of
+  squared log margin ratios (\code{objective}), which observations were used
+  (\code{usable}), the search limits (\code{lower} and \code{upper}), and
+  whether the optimum reached a limit (\code{boundary}). When it did,
+  \code{boundarySide} is \code{"lower"} or \code{"upper"}. For fixed gamma,
+  the search limits are \code{NA}. The product-level observed minus implied
+  margins are in \code{object@diagnostics$residuals}.
 }
 \seealso{
 See \dQuote{A simultaneous core and atomistic fringe} in \code{vignette("role-games", package = "coordination")}.

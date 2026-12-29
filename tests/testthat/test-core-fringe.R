@@ -37,6 +37,84 @@ test_that("exact core-fringe CES covers hard roles and missing margins", {
   }
 })
 
+test_that("core-fringe CES reports the constrained fit for thin fringe margins", {
+  shares <- c(.20, .18, .16, .14)
+  observed <- rep(.004, 4)
+  args <- list(prices = rep(1, 4), shares = shares, margins = observed,
+               ownerPre = c("A", "A", "B", "C"), demand = "ces")
+
+  expect_warning(fit <- do.call(core_fringe, args), "upper calibration bound \\(100\\)")
+  calibration <- fit@diagnostics$calibration
+  expect_true(calibration$boundary)
+  expect_identical(calibration$boundarySide, "upper")
+  expect_equal(calibration$gamma, 100)
+  expect_equal(calibration$lower, 1 + 1e-7)
+  expect_equal(calibration$upper, 100)
+  expect_equal(fit@diagnostics$impliedMargins, rep(1 / 100, 4))
+  expect_equal(fit@diagnostics$residuals, rep(.004 - 1 / 100, 4))
+  expect_equal(calibration$objective, 4 * log(.004 / .01)^2)
+
+  args$control.slopes <- list(upper = 500)
+  expect_no_warning(fit <- do.call(core_fringe, args))
+  expect_equal(fit@diagnostics$gamma, 1 / .004, tolerance = 1e-7)
+  expect_false(fit@diagnostics$calibration$boundary)
+  expect_true(is.na(fit@diagnostics$calibration$boundarySide))
+  expect_equal(fit@diagnostics$impliedMargins, observed, tolerance = 1e-8)
+
+  args$control.slopes <- list(lower = 300, upper = 500)
+  expect_warning(fit <- do.call(core_fringe, args), "lower calibration bound \\(300\\)")
+  expect_identical(fit@diagnostics$calibration$boundarySide, "lower")
+  expect_equal(fit@diagnostics$gamma, 300)
+
+  args$control.slopes <- list(upper = 80)
+  expect_warning(fit <- do.call(core_fringe, args), "upper calibration bound \\(80\\)")
+  expect_equal(fit@diagnostics$gamma, 80)
+})
+
+test_that("mixed core-fringe CES fits both conduct-specific interior margins", {
+  shares <- c(.20, .18, .16, .14)
+  gamma <- 3
+  coreShare <- sum(shares[1:2])
+  outsideShare <- 1 - sum(shares)
+  coreMargins <- c(
+    bertrand = 1 / (1 + (gamma - 1) * (1 - coreShare)),
+    cournot = (1 + (gamma - 1) * (outsideShare + coreShare)) /
+      (gamma * (1 + (gamma - 1) * outsideShare))
+  )
+  for (conduct in names(coreMargins)) {
+    margins <- c(rep(coreMargins[[conduct]], 2), rep(1 / gamma, 2))
+    expect_no_warning(fit <- core_fringe(
+      rep(1, 4), shares, margins, ownerPre = c("A", "A", "B", "C"),
+      corePre = "A", demand = "ces", conduct = conduct
+    ))
+    expect_false(fit@diagnostics$calibration$boundary)
+    expect_equal(fit@diagnostics$gamma, gamma, tolerance = 1e-7)
+    expect_equal(unname(fit@diagnostics$impliedMargins), margins, tolerance = 1e-8)
+    expect_equal(unname(fit@pricePre), rep(1, 4), tolerance = 1e-7)
+  }
+})
+
+test_that("CES reports the boundary with retained profits and respects fixed gamma", {
+  args <- list(prices = rep(1, 4), shares = c(.20, .18, .16, .14),
+               margins = c(NA, NA, .004, .004), ownerPre = c("A", "A", "B", "C"),
+               corePre = "A", demand = "ces", control.slopes = list(upper = 80))
+  for (retention in list(rep(1, 4), c(.9, 1, 1, 1))) {
+    args$revenueRetentionPre <- retention
+    expect_warning(fit <- do.call(core_fringe, args), "upper calibration bound \\(80\\)")
+    expect_equal(fit@diagnostics$gamma, 80)
+    expect_true(fit@diagnostics$calibration$boundary)
+    expect_identical(fit@diagnostics$calibration$boundarySide, "upper")
+    expect_equal(unname(fit@diagnostics$impliedMargins[3:4]), rep(1 / 80, 2))
+    expect_equal(fit@diagnostics$calibration$objective, 2 * log(.004 * 80)^2)
+
+    expect_no_warning(fit <- do.call(core_fringe, c(args, list(gamma = 250))))
+    expect_equal(fit@diagnostics$gamma, 250)
+    expect_true(fit@diagnostics$fixedGamma)
+    expect_false(fit@diagnostics$calibration$boundary)
+    expect_equal(unname(fit@diagnostics$impliedMargins[3:4]), rep(.004, 2))
+  }
+})
+
 test_that("core-fringe calibrates partial margins and keeps structural costs", {
   p <- c(10, 11, 12, 13); s <- c(.20, .18, .16, .14); owner <- c("A", "A", "B", "C")
   truth <- core_fringe(p, s, rep(NA_real_, 4), ownerPre = owner, corePre = "A",
