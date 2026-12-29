@@ -212,18 +212,27 @@
       sum(w[use] * (log(observed[use] / mm[use]))^2)
     }
     fixed <- is.finite(object@gammaFixed)
+    coreFringe <- methods::is(object, "CoreFringeCES")
     if (!fixed && !any(use)) stop("no usable margins; supply a fixed gamma")
     if (fixed) g <- object@gammaFixed else {
       lo <- object@control.slopes$lower %||% object@control.slopes$lowerGamma %||% (1 + 1e-6)
       hi <- object@control.slopes$upper %||% object@control.slopes$upperGamma %||% 100
+      if (coreFringe) .cf_check_ces_bounds(lo, hi)
       grid <- exp(seq(log(lo - 1), log(hi - 1), length.out = 61L)) + 1
       values <- vapply(grid, objective, numeric(1))
       best <- which.min(values)
       opt <- stats::optimize(objective, c(grid[max(1L, best - 1L)], grid[min(length(grid), best + 1L)]), tol = 1e-9)
       g <- opt$minimum
     }
-    object <- at(g); parameter <- g
-    fit <- list(gamma = g, objective = objective(g), usable = use)
+    fit <- if (!coreFringe) {
+      list(gamma = g, objective = objective(g), usable = use)
+    } else if (fixed) {
+      .cf_ces_fit(g, objective(g), use)
+    } else {
+      .cf_ces_fit(g, opt$objective, use, lo, hi, objective)
+    }
+    parameter <- fit$gamma
+    object <- at(parameter)
   } else {
     object@slopes <- list(alpha = -1,
       meanval = log(s / (1 - sum(s))) + (p - object@priceOutside))

@@ -129,6 +129,36 @@ setClass(
   list(alpha = 1 / lam, usable = use, objective = sum(w[use] * (obs[use] - x[use] * lam)^2))
 }
 
+.cf_check_ces_bounds <- function(lower, upper) {
+  if (!is.finite(lower) || !is.finite(upper) || lower <= 1 || upper <= lower)
+    stop("Core-fringe CES calibration requires finite bounds with 1 < lower < upper")
+}
+
+.cf_ces_fit <- function(gamma, loss, use, lower = NA_real_, upper = NA_real_,
+                        objective = NULL) {
+  side <- NA_character_
+  if (!is.null(objective)) {
+    bounds <- c(lower = lower, upper = upper)
+    # optimize() samples interior points. Compare the endpoints explicitly.
+    # Inadmissible endpoint margins cannot improve on a finite fit.
+    endpointLoss <- vapply(bounds, function(g) {
+      tryCatch(objective(g), error = function(e) Inf)
+    }, numeric(1))
+    best <- which.min(c(endpointLoss, loss))
+    if (best <= length(bounds) && is.finite(endpointLoss[best])) {
+      gamma <- unname(bounds[best])
+      loss <- unname(endpointLoss[best])
+      side <- names(bounds)[best]
+      warning(sprintf(paste(
+        "Core-fringe CES gamma reached the %s calibration bound (%g).",
+        "Inspect the margin residuals and adjust control.slopes$%s if appropriate."
+      ), side, gamma, side), call. = FALSE)
+    }
+  }
+  list(gamma = gamma, usable = use, objective = loss, lower = lower,
+       upper = upper, boundary = !is.na(side), boundarySide = side)
+}
+
 .cf_ces_calibrate <- function(object, fixed = NULL) {
   obs <- object@diagnostics$observedMargins; w <- object@weights; p <- object@prices
   use <- is.finite(obs) & obs > 0 & is.finite(w) & w > 0 & is.finite(p) & p > 0
@@ -140,14 +170,12 @@ setClass(
     if (!any(use)) return(0)
     sum(w[use] * (log(1 / obs[use]) - log(1 / mm[use]))^2)
   }
-  if (!is.null(fixed)) return(list(gamma = as.numeric(fixed), usable = use, objective = objective(fixed)))
+  if (!is.null(fixed)) return(.cf_ces_fit(as.numeric(fixed), objective(fixed), use))
   lower <- as.numeric(object@control.slopes$lower %||% (1 + 1e-7))
   upper <- as.numeric(object@control.slopes$upper %||% 100)
-  if (length(lower) != 1L || !is.finite(lower) || lower <= 1) lower <- 1 + 1e-7
-  if (length(upper) != 1L || !is.finite(upper) || upper <= lower) upper <- 100
+  .cf_check_ces_bounds(lower, upper)
   opt <- stats::optimize(objective, c(lower, upper), tol = as.numeric(object@control.slopes$reltol %||% 1e-10))
-  list(gamma = opt$minimum, usable = use, objective = opt$objective,
-       lower = lower, upper = upper)
+  .cf_ces_fit(opt$minimum, opt$objective, use, lower, upper, objective)
 }
 
 .cf_state <- function(object, pre, subset = NULL) {

@@ -1,3 +1,8 @@
+# coordination 0.1.1.9009
+
+- Core-fringe CES calibration warns when the estimated elasticity reaches
+  either search bound and identifies the active bound in the fit diagnostics.
+
 # coordination 0.1.1.9008
 
 - Reproduce the MillerCoors price leadership results with two-level nested
