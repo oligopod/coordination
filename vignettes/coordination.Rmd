@@ -21,13 +21,15 @@ equilibria to see how patient C and D must be to sustain coordination.
 
 ## Choose a game
 
-The first two games require no agreement among firms. The remaining rows
-cover repeated games in which future punishment can deter undercutting.
+Stackelberg and core-fringe describe noncooperative conduct. For firms
+that price jointly, a static model computes the cooperation outcome.
+Repeated-game models also evaluate incentives to undercut the agreement.
 
-| Starting point in `antitrust` | What `coordination` adds | Function |
+| Starting point | What `coordination` adds | Function |
 |---|---|---|
 | Simultaneous Bertrand or Cournot competition | Leaders commit to prices or quantities before followers respond | `coordination::stackelberg()` |
 | Monopolistic competition | Strategic core firms compete alongside an atomistic fringe | `core_fringe()` |
+| A final market in a `vertical` supply network | Solve simultaneous joint pricing for a coalition in that market | `coordination::coalition_spec()` |
 | A fitted Bertrand market and its merger simulation | Test whether each firm prefers an agreement to a one-time deviation | `calcProducerSurplusGrimTrigger()` |
 | Observed prices, shares and margins | Fit a price leadership equilibrium (PLE) | `ple()` or `ple.blp()` |
 | Known Logit demand and costs | Find the leader's most profitable sustainable markup | `ple_equilibrium()` |
@@ -35,7 +37,7 @@ cover repeated games in which future punishment can deter undercutting.
 For Stackelberg and core-fringe games, choose the game with
 `coordination::role_spec()` and pass the specification and baseline data to
 `coordination::calibrate_model()`. The direct constructors fit the same games.
-Use `antitrust::simulate()` for changes and `compare()` for solved predictions.
+Use `antitrust::simulate()` for changes and `antitrust::compare()` for solved predictions.
 Use `antitrust::calibrate()` for the simultaneous Bertrand benchmark.
 
 ## Start from unilateral incentives
@@ -61,8 +63,24 @@ round(100 * antitrust::calcPriceDelta(result), 2)
 ```
 
 Prices of A's and B's products rise by about 8%. C and D raise theirs by
-less than 1%. The [role comparison](role-games.html)
-shows how these responses depend on who moves first.
+less than 1%. To see how the rivals' response depends on strategic roles,
+fit the same observations with A and B as a strategic core and C and D
+as a competitive fringe. Compare prices against each game's own fitted
+baseline.
+
+```{r compare-games}
+core <- coordination::core_fringe(
+  prices = c(10, 12, 11, 9), shares = c(.25, .20, .18, .17),
+  margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4],
+  corePre = c("A", "B"), conduct = "bertrand", insideSize = 1000)
+core_merger <- antitrust::simulate(core, deal)
+antitrust::compare(bertrand = result, core_fringe = core_merger,
+                   outcomes = "price", market = FALSE, reference = "initial")
+```
+
+The fringe prices stay fixed in the core-fringe game. The
+[role comparison](role-games.html) also includes games with leaders
+who move before their rivals.
 
 ## Ask what sustains a higher price
 
@@ -105,6 +123,16 @@ Grim Trigger tests whether a given pricing agreement is sustainable.
 the leader's profit while keeping every participant willing to cooperate.
 Sellers add the markup to Bertrand prices. Coordinating buyers subtract it.
 
+For joint pricing in a supply network, pass the coalition specification in
+the `models` list of `vertical::supply_chain()`. For a network with a
+`retail` market, for example, set
+`models = list(retail = coordination::coalition_spec("logit", c("cola", "tea")))`.
+This computes the cooperation stage with all prices set simultaneously.
+The [bicycle example](https://oligopod.github.io/vertical/articles/mixed-markets.html#what-if-two-shops-price-jointly)
+shows how an agreement interacts with upstream suppliers. For the
+incentives to defect and the discount factor required for sustainability
+in a standalone market, use Grim Trigger.
+
 ## What the data can tell you
 
 Observed prices, shares and margins alone do not establish how firms interact.
@@ -125,6 +153,7 @@ Observed prices, shares and margins alone do not establish how firms interact.
 | Role assignments | Use firm IDs at construction. Named ownership changes use product labels. |
 | PLE coalition | Product indices covering each participating firm's entire active portfolio. |
 | Grim Trigger coalition | Selected product indices. A firm can deviate with its whole portfolio. |
+| Network pricing coalition | Product IDs covering each participating firm's entire portfolio in the specified market. The coalition and demand model are supplied. |
 | Patience | PLE accepts a common factor or factors named by owner. Grim Trigger uses a vector indexed by product. |
 | Shares and size | Unconditional quantity shares and inside units for Logit, revenue shares and inside expenditure for CES role games. |
 

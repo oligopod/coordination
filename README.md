@@ -10,7 +10,7 @@ model firms that move in sequence or face a competitive fringe.
 
 [Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/coordination/issues/new?template=bug_report.yml)
 
-Start with [Leadership, coordination and merger effects](vignettes/coordination.Rmd) to choose a game. Run `coordination::supportedModels()` for a table of interfaces and supported changes.
+Start with [Leadership, coordination and merger effects](https://oligopod.github.io/coordination/articles/coordination.html) to choose a game. Run `coordination::supportedModels()` for a table of interfaces and supported changes.
 
 For simultaneous coordinated pricing in a [supply network](https://oligopod.github.io/vertical/),
 pass `models = list(retail = coordination::coalition_spec("logit", c("cola", "tea")))`
@@ -43,6 +43,7 @@ install_ioverse("coordination")
 | --- | --- | --- |
 | Firm-level Stackelberg | Strategic leaders who anticipate followers' responses under Logit or output CES, with Bertrand or Cournot actions | Fit with `coordination::stackelberg()`. Apply an antitrust `counterfactual()` with `antitrust::simulate()` and use `add_step()` for a path. |
 | Core-fringe | A simultaneous strategic core facing an atomistic fringe under Logit or output CES | Fit with `core_fringe()`. Use the same antitrust counterfactual workflow for one change or a path. |
+| Joint pricing in a supply network | Static cooperation in one final market | Pass a `coalition_spec()` for that market in the `models` list of `vertical::supply_chain()`. |
 | Price leadership equilibrium | Coordinated pricing and firm-level incentive constraints with Logit or BLP demand | Use the model-specific `ple()` or `ple.blp()` constructor and read `calcPriceLeadershipParams()`. For known Logit primitives, use `ple_equilibrium()`. |
 | Grim Trigger sustainability | A coalition's deviation and punishment payoffs in a repeated game | Fit an ordinary static Bertrand market with `antitrust::calibrate()` and pass the fit to `calcProducerSurplusGrimTrigger()`. For merger payoffs, pass the solved result of `antitrust::simulate()`. |
 
@@ -55,7 +56,7 @@ model named `stackelberg()`.
 For Stackelberg and core-fringe games, choose the game with
 `coordination::role_spec()` and pass the specification and baseline data to
 `coordination::calibrate_model()`. The direct constructors fit the same games.
-Use `antitrust::simulate()` for changes and `compare()` for solved predictions.
+Use `antitrust::simulate()` for changes and `antitrust::compare()` for solved predictions.
 Use `antitrust::calibrate()` for the simultaneous Bertrand benchmark.
 
 ## A small ownership scenario
@@ -78,22 +79,21 @@ round(100 * antitrust::calcPriceDelta(merger), 2)
 A raises its two prices by 8.34% and 9.10%. C and D sell more at unchanged
 prices because their costs and atomistic Logit markups stay fixed. Under
 simultaneous Bertrand pricing, the same rivals raise prices by 0.81% and
-0.93%. The [role-games guide](vignettes/role-games.Rmd)
+0.93%. The [role-games guide](https://oligopod.github.io/coordination/articles/role-games.html)
 compares the four games and checks their pricing conditions.
 
 ## Task guides
 
-Coordination's source guides are linked below. The
-[antitrust documentation site](https://oligopod.github.io/antitrust/) provides
-rendered guides for the shared dependency. An ordinary installation does not
-require a document builder.
+Read the guides on the [coordination documentation site](https://oligopod.github.io/coordination/)
+or use `browseVignettes("coordination")` with an installation that includes them.
 
 | Question | Guide |
 | --- | --- |
-| Which coordination or role model fits my question? | [Leadership, coordination and merger effects](vignettes/coordination.Rmd) |
-| What do prices and margins identify about leadership? | [Prices, timing and identification](vignettes/price-leadership.Rmd) |
-| Can participating firms sustain coordination? | [Grim Trigger](vignettes/grim-trigger.Rmd) |
-| How do leader/core roles affect an ownership scenario? | [Noncooperative roles](vignettes/role-games.Rmd) |
+| Which coordination or role model fits my question? | [Leadership, coordination and merger effects](https://oligopod.github.io/coordination/articles/coordination.html) |
+| What do prices and margins identify about leadership? | [Prices, timing and identification](https://oligopod.github.io/coordination/articles/price-leadership.html) |
+| How does demand calibration affect the MillerCoors prediction? | [MillerCoors price leadership](https://oligopod.github.io/coordination/articles/price-leadership.html#does-demand-calibration-change-the-millercoors-prediction) |
+| Can participating firms sustain coordination? | [Grim Trigger](https://oligopod.github.io/coordination/articles/grim-trigger.html) |
+| How do leader/core roles affect an ownership scenario? | [Noncooperative roles](https://oligopod.github.io/coordination/articles/role-games.html) |
 
 ## Model-specific notes
 

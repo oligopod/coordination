@@ -217,6 +217,39 @@ stopifnot(abs(calcPriceLeadershipParams(no_deal)$supermarkup) < 1e-7,
           all(antitrust::checkEquilibrium(deal)$status %in% c("pass", "info")))
 ```
 
+## Does demand calibration change the MillerCoors prediction?
+
+The `millerCoors` data give prices, shares and calibrated costs for five
+brewers. Anheuser-Busch leads the domestic coalition in both periods.
+Compare a flat Logit fit using `ple()` with the two-level nested Logit
+fit in `millerCoorsReplication()`, which groups domestic and imported
+beers separately within beer. Both models assign half of potential
+customers to the outside option.
+
+```{r miller-coors}
+beer <- with(millerCoors, ple(
+  prices = price, shares = share / 2, margins = 1 - cost / price,
+  ownerPre = brewer, ownerPost = post,
+  coalitionPre = 1:3, coalitionPost = 1:3, leader = "ABI"))
+flat <- lapply(c(TRUE, FALSE), function(pre) calcPriceLeadershipParams(beer, pre))
+nested <- millerCoorsReplication()$summary[c("baseline", "merger"), ]
+knitr::kable(data.frame(
+  period = c("Before", "After"),
+  flat_markup = vapply(flat, "[[", numeric(1), "supermarkup"),
+  flat_binding = vapply(flat, function(x) names(which.min(x$slackValues)), character(1)),
+  nested_markup = nested$supermarkup,
+  nested_binding = nested$binding
+), digits = 2)
+```
+
+The sustainable supermarkup falls under flat Logit, with Anheuser-Busch
+binding in both periods. Under nested Logit it rises, as in @mansley2023,
+and the binding constraint shifts from Molson Coors to MillerCoors.
+The nested fit also targets market elasticity and diversion to imports,
+so the difference reflects both the demand structure and the calibration
+targets. The supermarkup measures the premium over Bertrand prices,
+which also change after the merger.
+
 ## Optional BLP random coefficients
 
 The Logit examples above give consumers the same price sensitivity. BLP lets
