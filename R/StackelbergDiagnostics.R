@@ -43,6 +43,7 @@
 #' @export
 stackelberg_response <- function(object, pre = TRUE,
                                  method = c("analytic", "implicit")) {
+  object <- .coord_demand_state(object, pre)
   method <- match.arg(method)
   if (methods::is(object, "StackelbergCES")) {
     return(.ces_stackelberg_response(object, pre, method))
@@ -106,6 +107,7 @@ stackelberg_response <- function(object, pre = TRUE,
 #' @export
 stackelberg_residuals <- function(object, pre = TRUE,
                                   prices = NULL, quantities = NULL) {
+  object <- .coord_demand_state(object, pre)
   ces <- methods::is(object, "StackelbergCES")
   if (!ces && !methods::is(object, "StackelbergLogit"))
     stop("object must be a StackelbergLogit or StackelbergCES")

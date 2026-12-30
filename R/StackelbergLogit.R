@@ -152,6 +152,7 @@ setMethod("calcMC", "StackelbergLogit", function(object, pre = TRUE) {
 #' @export
 setMethod("calcMargins", "StackelbergLogit", function(object, pre = TRUE,
                                                         level = FALSE) {
+  object <- .coord_demand_state(object, pre)
   if (.coord_mixed_retention(object, pre)) return(.coord_retained_margins(object, pre, level))
   st <- .sk_state(object, pre)
   if (pre) st$prices <- object@pricePre

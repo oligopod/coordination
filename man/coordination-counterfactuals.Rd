@@ -45,6 +45,11 @@ Use \code{ownership} for a full positional firm-ID vector or a
   inherits a role if it contains a surviving product of a firm that held
   that role before the step. Supply explicit roles to change that rule.
   Use \code{character(0)} for no leaders or no core firms.
+  Supply \code{quality} as named proportional changes in the attractiveness
+  of surviving products. A change of 0.1 multiplies the choice weight by
+  1.1, adding \code{log1p(0.1)} to Logit utility or multiplying the CES
+  weight by 1.1. Changes compound across steps at fixed marginal costs
+  unless the step also changes costs.
   These games keep fixed product dimensions and do not support entry.
 }
 \seealso{

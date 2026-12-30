@@ -8,6 +8,7 @@ a Stackelberg or core-fringe baseline. Use \code{\link{compare}()} to
 compare solved role games or changes along their counterfactual paths.
 \code{\link{coalition_spec}()} provides a joint pricing rule to a supply
 network. The network handles fitting, simulation and equilibrium checks.
+Named quality changes are supported on the eight role games with paths.
 The capability flags describe direct calls in this package.}
 \value{One row per demand, conduct and interface. Calibration means observed
 inputs are supported. Specification means demand and costs can both be supplied.
