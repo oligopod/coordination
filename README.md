@@ -1,26 +1,14 @@
 # coordination
 
-Would a merger make collusion easier to sustain? Would the same merger
-raise prices if one firm moved first and its rivals followed?
-
-`coordination` builds on [antitrust](https://github.com/oligopod/antitrust)
-to study these counterfactuals. Compare the incentives to follow a price
-leader or to deviate from a collusive agreement. For noncooperative markets,
-model firms that move in sequence or face a competitive fringe.
-
-[Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/coordination/issues/new?template=bug_report.yml)
-
-Start with [Leadership, coordination and merger effects](https://oligopod.github.io/coordination/articles/coordination.html) to choose a game. Run `coordination::supportedModels()` for a table of interfaces and supported changes.
-
-For simultaneous coordinated pricing in a [supply network](https://oligopod.github.io/vertical/),
-pass `models = list(retail = coordination::coalition_spec("logit", c("cola", "tea")))`
-to `vertical::supply_chain()`. Include all products of the participating firms
-in that market. This solves the cooperation stage. The separate Grim Trigger
-analysis evaluates the incentive to deviate in a standalone market.
+When two firms merge, will their rivals raise prices or simply sell
+more? Can a group of firms sustain a price increase when each has an
+incentive to undercut it? `coordination` extends
+[antitrust](https://oligopod.github.io/antitrust/) to study both
+questions.
 
 ## Installation
 
-In a fresh R session, install from [R-universe](https://oligopod.r-universe.dev/packages).
+Run this in a fresh R session.
 
 ```r
 install.packages("coordination", repos = c(
@@ -29,96 +17,60 @@ install.packages("coordination", repos = c(
 ))
 ```
 
-For GitHub development builds, use the [shared installer](https://github.com/oligopod/ioverse).
-It builds guides with Pandoc by default. Set `build_vignettes = FALSE` to skip them.
+## How do rivals respond to a merger?
 
-```r
-source("https://raw.githubusercontent.com/oligopod/ioverse/main/tools/install_ioverse.R")
-install_ioverse("coordination")
-```
-
-## Choose a workflow
-
-| Model | Use it to study | Workflow |
-| --- | --- | --- |
-| Firm-level Stackelberg | Strategic leaders who anticipate followers' responses under Logit or output CES, with Bertrand or Cournot actions | Fit with `coordination::stackelberg()`. Apply an antitrust `counterfactual()` with `antitrust::simulate()` and use `add_step()` for a path. |
-| Core-fringe | A simultaneous strategic core facing an atomistic fringe under Logit or output CES | Fit with `core_fringe()`. Use the same antitrust counterfactual workflow for one change or a path. |
-| Joint pricing in a supply network | Static cooperation in one final market | Pass a `coalition_spec()` for that market in the `models` list of `vertical::supply_chain()`. |
-| Price leadership equilibrium | Coordinated pricing and firm-level incentive constraints with Logit or BLP demand | Use the model-specific `ple()` or `ple.blp()` constructor and read `calcPriceLeadershipParams()`. For known Logit primitives, use `ple_equilibrium()`. |
-| Grim Trigger sustainability | A coalition's deviation and punishment payoffs in a repeated game | Fit an ordinary static Bertrand market with `antitrust::calibrate()` and pass the fit to `calcProducerSurplusGrimTrigger()`. For merger payoffs, pass the solved result of `antitrust::simulate()`. |
-
-Stackelberg and core-fringe support the shared antitrust scenario and path
-methods. The established price leadership and Grim Trigger interfaces have
-their own scenario arguments and results. For the noncooperative role model,
-qualify `coordination::stackelberg()` because antitrust also exports a quantity
-model named `stackelberg()`.
-
-For Stackelberg and core-fringe games, choose the game with
-`coordination::role_spec()` and pass the specification and baseline data to
-`coordination::calibrate_model()`. The direct constructors fit the same games.
-Use `antitrust::simulate()` for changes and `antitrust::compare()` for solved predictions.
-Use `antitrust::calibrate()` for the simultaneous Bertrand benchmark.
-
-## A small ownership scenario
-
-A and B set prices strategically. C and D take the market demand index as
-given. A buys B. The shares sum to .80, leaving .20 for the outside good.
+A buys B. Fit the same four products twice. In the first market, all
+four firms set prices strategically. In the second, A and B form the
+strategic core. C and D form a competitive fringe and take the market
+price index as given. Each prediction measures the change from that
+model’s own baseline.
 
 ```r
 library(coordination)
-fit <- coordination::core_fringe(
-  prices = c(10, 12, 11, 9), shares = c(.25, .20, .18, .17),
-  margins = c(.40, .38, .35, .25), ownerPre = c("A", "B", "C", "D"),
-  corePre = c("A", "B"), conduct = "bertrand", insideSize = 1000
-)
-proposal <- antitrust::counterfactual(ownership = c(Prod2 = "A"))
-merger <- antitrust::simulate(fit, proposal)
-round(100 * antitrust::calcPriceDelta(merger), 2)
+market <- list(prices = c(10, 12, 11, 9), shares = c(.25, .20, .18, .17),
+  margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4], insideSize = 1000)
+all_firms <- do.call(antitrust::calibrate, c(list("logit", "bertrand"), market))
+fringe <- do.call(core_fringe, c(market,
+  list(corePre = c("A", "B"), conduct = "bertrand")))
+deal <- antitrust::counterfactual(ownership = c(Prod2 = "A"))
+price_pct <- function(fit) {
+  100 * antitrust::calcPriceDelta(antitrust::simulate(fit, deal))
+}
+data.frame(product = LETTERS[1:4],
+  allStrategicPct = round(price_pct(all_firms), 2),
+  fringePct = round(price_pct(fringe), 2), row.names = NULL)
 ```
 
-A raises its two prices by 8.34% and 9.10%. C and D sell more at unchanged
-prices because their costs and atomistic Logit markups stay fixed. Under
-simultaneous Bertrand pricing, the same rivals raise prices by 0.81% and
-0.93%. The [role-games guide](https://oligopod.github.io/coordination/articles/role-games.html)
-compares the four games and checks their pricing conditions.
+When all firms act strategically, C and D raise prices by **0.81% and
+0.93%**. As fringe firms they sell more at **unchanged prices**. In this
+Logit example their costs and markups stay fixed.
 
-## Task guides
+[Compare leaders, followers and the competitive fringe](vignettes/role-games.Rmd)
 
-Read the guides on the [coordination documentation site](https://oligopod.github.io/coordination/)
-or use `browseVignettes("coordination")` with an installation that includes them.
+## Could the MillerCoors joint venture sustain higher prices?
 
-| Question | Guide |
-| --- | --- |
-| Which coordination or role model fits my question? | [Leadership, coordination and merger effects](https://oligopod.github.io/coordination/articles/coordination.html) |
-| What do prices and margins identify about leadership? | [Prices, timing and identification](https://oligopod.github.io/coordination/articles/price-leadership.html) |
-| How does demand calibration affect the MillerCoors prediction? | [MillerCoors price leadership](https://oligopod.github.io/coordination/articles/price-leadership.html#does-demand-calibration-change-the-millercoors-prediction) |
-| Can participating firms sustain coordination? | [Grim Trigger](https://oligopod.github.io/coordination/articles/grim-trigger.html) |
-| How do leader/core roles affect an ownership scenario? | [Noncooperative roles](https://oligopod.github.io/coordination/articles/role-games.html) |
+Consider the extra amount domestic brewers can charge above competitive
+Bertrand prices before one brewer prefers to undercut the others.
+The simple Logit model predicts a fall from $0.95 to $0.86. A nested
+Logit model predicts a rise from $1.20 to $1.74. This is a change in
+the sustainable premium. The underlying Bertrand prices also change.
 
-## Model-specific notes
+[Explore the MillerCoors data](https://oligopod.github.io/coordination/reference/millerCoors.html)
 
-- **Discount factors.** Supplied `ple()` timing factors must be strictly
-  between zero and one. Grim Trigger also permits zero.
-- **Margin diagnostics.** Price leadership reports implied minus observed
-  proportional margins. Core-fringe calibration reports observed minus implied.
-  A difference of 0.01 is one percentage point. For Bertrand models,
-  `antitrust::calcDiagnostics()` reports 100 times (1 - observed / implied).
-- **BLP support.** Price leadership supports BLP demand. Grim Trigger supports
-  Logit and CES (including nested and ALM), linear, and log-linear demand; BLP
-  is excluded because a stationary portfolio price can miss a profitable
-  deviation.
-- **Price-leadership conventions.** Both leadership constructors use ordinary
-  Bertrand reference prices and the same default leadership regime (refit
-  earlier objects to compare under the current regime). Named discount factors
-  refer to original owner IDs; the price-leadership guide reproduces a
-  published positive-markup equilibrium.
-- **Reference and examples.** All teaching examples use public APIs and
-  in-memory inputs. The
-  [model reference](https://github.com/oligopod/coordination/blob/main/doc/coordination-model-reference.md)
-  covers identification, portfolio deviations, and deterministic BLP
-  integration.
+## Check the results
 
-## References
+The nested model uses additional evidence about demand and switching to
+imports. The two predictions cannot tell us the effect of nesting alone.
+The independent calculation checks which brewer limits the premium and
+how the result changes with production costs.
 
-Mansley, Miller, Sheu and Weinberg (2023).
-[A Price Leadership Model for Merger Analysis](https://doi.org/10.1016/j.ijindorg.2023.102975).
+[Independent MillerCoors check](https://oligopod.github.io/ioverse/experiments/case-replication/miller.html) · [Model equations](https://github.com/oligopod/coordination/blob/main/doc/coordination-model-reference.md)
+
+## Explore further
+
+- [Choose a model for your question](vignettes/coordination.Rmd)
+- [Estimate a price leader’s incentives](vignettes/price-leadership.Rmd)
+- [Test whether future punishment deters undercutting](vignettes/grim-trigger.Rmd)
+- [Model joint pricing in a supply network](https://oligopod.github.io/coordination/reference/coalition_spec.html)
+
+[Release notes](NEWS.md) · [Report a bug](https://github.com/oligopod/coordination/issues/new?template=bug_report.yml)
