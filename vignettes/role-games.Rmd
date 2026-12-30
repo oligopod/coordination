@@ -14,43 +14,29 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
 ```
 
-If A acquires B, will rivals C and D raise their prices or simply sell
-more? We fit the same four products under simultaneous pricing,
-Stackelberg leadership and competition between a strategic core and
-an atomistic fringe. Each game gives its own baseline for measuring
-the merger's effects. We then follow the acquisition with a cost cut.
+When A buys B, will rivals C and D raise prices or simply sell
+more? When all four firms set prices simultaneously, C raises its
+price **0.81%** and D raises its price **0.93%**. When C leads,
+its price rises **1.76%**. As a competitive fringe, C and D sell
+more at unchanged prices.
 
-These games require no agreement among firms. The Logit examples use
-prices in currency per unit and inside quantity per period.
+## Does it matter who leads?
 
-| Game | Strategic choices |
+Firms A through D initially sell products 1 through 4, respectively.
+We fit Logit demand to the same prices, shares and margins in four games. Each product's price
+change uses its own game's premerger price as the baseline.
+
+| Game | How firms set prices |
 |---|---|
-| Stackelberg | Leaders anticipate strategic followers' responses |
-| Core-fringe | Core firms choose simultaneously; fringe products use atomistic conditions |
-| PLE | A coordinating coalition faces incentive constraints and a best-responding fringe |
+| Bertrand | All firms choose prices simultaneously, taking rivals' prices as given. |
+| A leads | A sets prices first and anticipates the other firms' responses. |
+| C leads | Independent rival C sets its price first. The merging firms follow. |
+| Core-fringe | A and B are strategic. C and D take the market demand index as given. |
 
-For Stackelberg and core-fringe games, choose the game with
-`coordination::role_spec()` and pass the specification and baseline data to
-`coordination::calibrate_model()`. The direct constructors fit the same games.
-Use `antitrust::simulate()` for changes and `compare()` for solved predictions.
-Use `antitrust::calibrate()` for the simultaneous Bertrand benchmark.
+These games require no pricing agreement. In a price leadership
+equilibrium (PLE), a coalition must also sustain a common markup.
 
-## A leader and its followers
-
-Four single-product firms (`A` through `D`) have unconditional quantity shares
-that sum to .80, leaving an outside share of .20. With `normIndex = NA`, the
-outside option is the utility reference. Build the game with
-`coordination::role_spec()` and `calibrate_model()`, passing **firm IDs** for
-ownership and roles. Here we omit `alpha` to fit price sensitivity to observed
-margins. If you supply it, use a **positive magnitude**. For example,
-`alpha = 1.5` gives a slope of `-1.5` for output demand. The role game assigns
-the sign according to the market side.
-
-In the first two examples, `stackelberg_simulate()` and `core_fringe_simulate()`
-let us assign postmerger roles explicitly. Later we use `antitrust::simulate()`
-to apply one merger proposal across games and to build a path of changes.
-
-```{r stackelberg-scenario}
+```{r market}
 library(antitrust)
 library(coordination)
 prices <- c(10, 12, 11, 9)
@@ -62,57 +48,16 @@ leader_spec <- coordination::role_spec("stackelberg", conduct = "bertrand")
 leader_fit <- coordination::calibrate_model(leader_spec, prices = prices, shares = shares,
   margins = margins, ownerPre = owner, leadersPre = "A", labels = product_labels,
   insideSize = 1000)
-leader_merger <- coordination::stackelberg_simulate(leader_fit,
-  ownerPost = c("A", "A", "C", "D"), leadersPost = "A")
-knitr::kable(data.frame(product = product_labels,
-  price_pre = antitrust::calcPrices(leader_fit, TRUE),
-  price_post = antitrust::calcPrices(leader_merger, FALSE),
-  q_pre = antitrust::calcQuantities(leader_fit, TRUE),
-  q_post = antitrust::calcQuantities(leader_merger, FALSE)), digits = 3, row.names = FALSE)
-coordination::stackelberg_residuals(leader_merger, pre = FALSE)$max
-```
-
-A remains the leader after acquiring B's product. Prices and quantities change
-for the other firms because their responses are part of the sequential solution.
-
-## A simultaneous core and atomistic fringe
-
-The next baseline has A and B in the strategic core. Its merger creates one
-core firm; C and D remain fringe. When simulating the merger,
-supply the post-core IDs explicitly when changing ownership.
-
-```{r core-fringe-scenario}
 core_spec <- coordination::role_spec("core_fringe", conduct = "bertrand")
 core_fit <- coordination::calibrate_model(core_spec, prices = prices, shares = shares,
   margins = margins, ownerPre = owner, corePre = c("A", "B"), labels = product_labels,
   insideSize = 1000)
-core_merger <- coordination::core_fringe_simulate(core_fit,
-  ownerPost = c("A", "A", "C", "D"), corePost = "A")
-knitr::kable(data.frame(product = product_labels,
-  price_pre = antitrust::calcPrices(core_fit, TRUE),
-  price_post = antitrust::calcPrices(core_merger, FALSE),
-  q_pre = antitrust::calcQuantities(core_fit, TRUE),
-  q_post = antitrust::calcQuantities(core_merger, FALSE)), digits = 3, row.names = FALSE)
-coordination::core_fringe_residuals(core_merger, pre = FALSE)$max
 ```
 
-With unchanged marginal costs, C and D keep their prices at 11 and 9 because
-each fringe firm treats the market demand index as fixed when pricing. Both
-sell more after the merger. Compare each game's outcome with its own
-calibrated baseline.
-
-
-```{r role-residual-check, include=FALSE}
-stopifnot(coordination::stackelberg_residuals(leader_merger, FALSE)$max < 1e-5,
-          coordination::core_fringe_residuals(core_merger, FALSE)$max < 1e-5)
-```
-
-## Does it matter who leads?
-
-A buys B in every column. Compare simultaneous Bertrand pricing with two
-sequential games and the core-fringe market. In the second sequential game
-the independent firm C moves first. The same observed prices, shares and
-margins enter all four calibrations.
+The shares sum to .80, leaving .20 for the outside option. Prices
+are in currency per unit and inside sales are 1,000 units per period.
+Transfer product 2 to A in all four games. The merged firm keeps
+A's role.
 
 ```{r compare-games}
 ordinary <- antitrust::calibrate("logit", "bertrand", prices = prices,
@@ -125,7 +70,7 @@ games <- list(Bertrand = ordinary, "A leads" = leader_fit,
 merger <- antitrust::counterfactual(ownership = c(Prod2 = "A"), label = "Merger")
 results <- lapply(games, function(x) antitrust::simulate(x, merger))
 changes <- vapply(results, function(x) 100 * antitrust::calcPriceDelta(x), numeric(4))
-rownames(changes) <- paste("Product", 1:4)
+rownames(changes) <- paste0("Product ", 1:4, " (", owner, ")")
 knitr::kable(changes, digits = 2, caption = "Price changes in percent")
 ```
 
@@ -143,17 +88,16 @@ legend("bottom", colnames(changes), fill = cols, horiz = TRUE, bty = "n", cex = 
 par(old)
 ```
 
-Product 2's price rises 10.1% when its buyer leads and 8.5% when C leads.
+Product 2's price rises 10.1% when A leads and 8.5% when C leads.
 C's own increase is largest when it moves first. As fringe firms, C and D
 instead keep prices fixed. Their perceived Logit markup is constant and
 the merger leaves their costs unchanged.
 
 ### Separate calibration from numerical accuracy
 
-Because each game calibrates demand and costs to the same observed margins,
-differences across columns mix conduct with recalibrated primitives. Compare
-baseline recovered costs, margin fit, and post-merger stationarity residuals
-across all four games:
+The games use the same observations but can imply different demand
+slopes and costs. Compare product 2's fitted marginal cost, the
+largest margin gap and the largest residual in the pricing equations.
 
 ```{r role-diagnostics}
 accuracy <- function(x) {
@@ -172,6 +116,60 @@ knitr::kable(comparison, digits = 2)
 Demand and costs are refitted for each game. To isolate conduct alone,
 hold both fixed and solve a new baseline. With A leading, the largest
 margin gap is 33% of the fitted margin even though all pricing checks pass.
+
+## A leader and its followers
+
+To see prices and quantities under A's leadership, reuse the
+`leader_fit` above. `role_spec()` and `calibrate_model()` use firm IDs
+for ownership and leadership. The direct constructors fit the same
+games. Omitting `alpha` fits price sensitivity to the margins.
+If supplied, `alpha` is a positive magnitude. For example, 1.5 gives
+an output demand slope of −1.5. The default `normIndex = NA` makes
+the outside option the utility reference.
+
+Here we set A's postmerger role explicitly.
+
+```{r stackelberg-scenario}
+leader_merger <- coordination::stackelberg_simulate(leader_fit,
+  ownerPost = c("A", "A", "C", "D"), leadersPost = "A")
+knitr::kable(data.frame(product = product_labels,
+  price_pre = antitrust::calcPrices(leader_fit, TRUE),
+  price_post = antitrust::calcPrices(leader_merger, FALSE),
+  q_pre = antitrust::calcQuantities(leader_fit, TRUE),
+  q_post = antitrust::calcQuantities(leader_merger, FALSE)), digits = 3, row.names = FALSE)
+c(max_residual = coordination::stackelberg_residuals(leader_merger, pre = FALSE)$max)
+```
+
+A remains the leader after acquiring B's product. Prices and quantities change
+for the other firms because their responses are part of the sequential solution.
+
+## A simultaneous core and atomistic fringe
+
+In `core_fit`, A and B start in the strategic core. A alone remains
+in the core after the merger. Supply that firm ID in `corePost`.
+C and D remain fringe firms.
+
+```{r core-fringe-scenario}
+core_merger <- coordination::core_fringe_simulate(core_fit,
+  ownerPost = c("A", "A", "C", "D"), corePost = "A")
+knitr::kable(data.frame(product = product_labels,
+  price_pre = antitrust::calcPrices(core_fit, TRUE),
+  price_post = antitrust::calcPrices(core_merger, FALSE),
+  q_pre = antitrust::calcQuantities(core_fit, TRUE),
+  q_post = antitrust::calcQuantities(core_merger, FALSE)), digits = 3, row.names = FALSE)
+c(max_residual = coordination::core_fringe_residuals(core_merger, pre = FALSE)$max)
+```
+
+With unchanged marginal costs, C and D keep their prices at 11 and 9 because
+each fringe firm treats the market demand index as fixed when pricing. Both
+sell more after the merger. Compare each game's outcome with its own
+calibrated baseline.
+
+
+```{r role-residual-check, include=FALSE}
+stopifnot(coordination::stackelberg_residuals(leader_merger, FALSE)$max < 1e-5,
+          coordination::core_fringe_residuals(core_merger, FALSE)$max < 1e-5)
+```
 
 ## Follow a merger with cost savings
 
@@ -211,6 +209,9 @@ stopifnot(ncol(all_prices) == 4L,
 ```
 
 ## How a follower response enters the leader condition
+
+**Optional derivation.** The comparison above uses the following response
+to calculate a leader's incentive to change its price.
 
 When prices are strategic complements, a higher leader price can induce
 followers to raise their prices. How does the leader account for this?

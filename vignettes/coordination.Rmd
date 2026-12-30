@@ -11,47 +11,21 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
 ```
 
-Could A's acquisition of B make it profitable for **C and D** to
-maintain a pricing agreement? Neither rival changes hands, yet the
-merger changes what each stands to gain by undercutting the other.
-
-We first compare prices under separate and common ownership when firms
-set prices simultaneously under Bertrand competition. We then use those two
-equilibria to see how patient C and D must be to sustain coordination.
-
-## Choose a game
-
-Stackelberg and core-fringe describe noncooperative conduct. For firms
-that price jointly, a static model computes the cooperation outcome.
-Repeated-game models also evaluate incentives to undercut the agreement.
-
-| Starting point | What `coordination` adds | Function |
-|---|---|---|
-| Simultaneous Bertrand or Cournot competition | Leaders commit to prices or quantities before followers respond | `coordination::stackelberg()` |
-| Monopolistic competition | Strategic core firms compete alongside an atomistic fringe | `core_fringe()` |
-| A final market in a `vertical` supply network | Solve simultaneous joint pricing for a coalition in that market | `coordination::coalition_spec()` |
-| A fitted Bertrand market and its merger simulation | Test whether each firm prefers an agreement to a one-time deviation | `calcProducerSurplusGrimTrigger()` |
-| Observed prices, shares and margins | Fit a price leadership equilibrium (PLE) | `ple()` or `ple.blp()` |
-| Known Logit demand and costs | Find the leader's most profitable sustainable markup | `ple_equilibrium()` |
-
-For Stackelberg and core-fringe games, choose the game with
-`coordination::role_spec()` and pass the specification and baseline data to
-`coordination::calibrate_model()`. The direct constructors fit the same games.
-Use `antitrust::simulate()` for changes and `antitrust::compare()` for solved predictions.
-Use `antitrust::calibrate()` for the simultaneous Bertrand benchmark.
+Could A's acquisition of B make a pricing agreement sustainable for
+rivals C and D? In this four-firm example, the merger lowers the minimum
+discount factor needed to sustain their agreement from **0.396 to 0.342**.
+If both rivals value a unit of profit next period at **0.37** today,
+D would undercut the agreement before the merger. Afterward, both
+prefer to honor it. This example tests their incentives. It cannot tell
+us whether the rivals actually coordinate.
 
 ## Start from unilateral incentives
 
-Write $q_j(p)$ for demand, $c_j$ for marginal cost and $J_f$ for the
-products owned by firm $f$. In an ordinary interior Bertrand equilibrium,
-each product $i$ of $f$ satisfies
-
-$$
-q_i + \sum_{j\in J_f}(p_j-c_j)\frac{\partial q_j}{\partial p_i}=0.
-$$
-
-After A buys B, A counts the profit on diverted sales to B. With the same
-demand and marginal costs, how large is the change?
+Each firm initially sells one product. A buyer who switches from A to
+B after A raises its price now stays with the merged firm. We first
+solve for the Bertrand prices firms would charge independently, keeping
+demand and costs fixed. Those prices also apply if the agreement breaks
+down.
 
 ```{r baseline}
 fit <- antitrust::calibrate("logit", "bertrand",
@@ -59,28 +33,13 @@ fit <- antitrust::calibrate("logit", "bertrand",
   margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4], insideSize = 1000)
 deal <- antitrust::counterfactual(ownership = c(Prod2 = "A"))
 result <- antitrust::simulate(fit, deal)
-round(100 * antitrust::calcPriceDelta(result), 2)
+knitr::kable(data.frame(product = LETTERS[1:4],
+  change_pct = 100 * antitrust::calcPriceDelta(result)), digits = 2,
+  row.names = FALSE, caption = "Merger price changes under Bertrand competition (%)")
 ```
 
-Prices of A's and B's products rise by about 8%. C and D raise theirs by
-less than 1%. To see how the rivals' response depends on strategic roles,
-fit the same observations with A and B as a strategic core and C and D
-as a competitive fringe. Compare prices against each game's own fitted
-baseline.
-
-```{r compare-games}
-core <- coordination::core_fringe(
-  prices = c(10, 12, 11, 9), shares = c(.25, .20, .18, .17),
-  margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4],
-  corePre = c("A", "B"), conduct = "bertrand", insideSize = 1000)
-core_merger <- antitrust::simulate(core, deal)
-antitrust::compare(bertrand = result, core_fringe = core_merger,
-                   outcomes = "price", market = FALSE, reference = "initial")
-```
-
-The fringe prices stay fixed in the core-fringe game. The
-[role comparison](role-games.html) also includes games with leaders
-who move before their rivals.
+A's and B's prices rise about 8%. C and D each raise prices less
+than 1% when they compete independently.
 
 ## Ask what sustains a higher price
 
@@ -118,6 +77,49 @@ undercutting today, but its loss in each future period of Bertrand punishment
 also grows. The threshold falls from .396 to .342, so a discount factor of
 .37 now sustains the agreement.
 
+## How do strategic roles change the result?
+
+The agreement above assumes that firms return to Bertrand competition
+after a deviation. As a separate exercise, suppose C and D instead
+take the market demand index as given. Fit the same data with A and
+B as a strategic core and C and D as a competitive fringe. Compare
+each merger with its own fitted baseline.
+
+```{r compare-games}
+core <- coordination::core_fringe(
+  prices = c(10, 12, 11, 9), shares = c(.25, .20, .18, .17),
+  margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4],
+  corePre = c("A", "B"), conduct = "bertrand", insideSize = 1000)
+core_merger <- antitrust::simulate(core, deal)
+antitrust::compare(bertrand = result, core_fringe = core_merger,
+                   outcomes = "price", market = FALSE, reference = "initial")
+```
+
+The fringe prices stay fixed in the core-fringe game. The
+[role comparison](role-games.html) also includes games with leaders
+who move before their rivals.
+
+## Choose a game
+
+Stackelberg and core-fringe describe noncooperative conduct. For firms
+that price jointly, a static model computes the cooperation outcome.
+Repeated-game models also evaluate incentives to undercut the agreement.
+
+| Starting point | What `coordination` adds | Function |
+|---|---|---|
+| Simultaneous Bertrand or Cournot competition | Leaders commit to prices or quantities before followers respond | `coordination::stackelberg()` |
+| Monopolistic competition | Strategic core firms compete alongside an atomistic fringe | `core_fringe()` |
+| A final market in a `vertical` supply network | Solve simultaneous joint pricing for a coalition in that market | `coordination::coalition_spec()` |
+| A fitted Bertrand market and its merger simulation | Test whether each firm prefers an agreement to a one-time deviation | `calcProducerSurplusGrimTrigger()` |
+| Observed prices, shares and margins | Fit a price leadership equilibrium (PLE) | `ple()` or `ple.blp()` |
+| Known Logit demand and costs | Find the leader's most profitable sustainable markup | `ple_equilibrium()` |
+
+For Stackelberg and core-fringe games, choose the game with
+`coordination::role_spec()` and pass the specification and baseline data to
+`coordination::calibrate_model()`. The direct constructors fit the same games.
+Use `antitrust::simulate()` for changes and `antitrust::compare()` for solved predictions.
+Use `antitrust::calibrate()` for the simultaneous Bertrand benchmark.
+
 Grim Trigger tests whether a given pricing agreement is sustainable.
 [Price leadership](price-leadership.html) asks which common markup maximizes
 the leader's profit while keeping every participant willing to cooperate.
@@ -132,6 +134,19 @@ The [bicycle example](https://oligopod.github.io/vertical/articles/mixed-markets
 shows how an agreement interacts with upstream suppliers. For the
 incentives to defect and the discount factor required for sustainability
 in a standalone market, use Grim Trigger.
+
+### How the pricing condition changes
+
+Write $q_j(p)$ for demand, $c_j$ for marginal cost and $J_f$ for the
+products owned by firm $f$. In an ordinary interior Bertrand equilibrium,
+each product $i$ of $f$ satisfies
+
+$$
+q_i + \sum_{j\in J_f}(p_j-c_j)\frac{\partial q_j}{\partial p_i}=0.
+$$
+
+Once A owns B, the sum includes the profit earned on B's extra sales
+when A raises its price.
 
 ## What the data can tell you
 
@@ -172,5 +187,3 @@ checks[checks$check == "stationarity", c("stage", "product", "value", "status")]
 Here all pricing checks pass, yet product 4's observed margin is about 33%
 below its fitted margin. `calcDiagnostics()` reports this as a positive gap
 relative to the fitted margin. An `unavailable` check gives no verdict.
-None of these calculations estimates the probability
-that firms coordinate.
