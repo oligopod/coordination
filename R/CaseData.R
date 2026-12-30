@@ -26,7 +26,7 @@
 #' comparison cannot isolate the effect of nesting alone.
 #'
 #' Mansley et al. use nested Logit. The
-#' \href{https://github.com/oligopod/ioverse/blob/main/experiments/case-replication/miller.md}{independent MillerCoors check}
+#' \href{https://oligopod.github.io/ioverse/experiments/case-replication/miller.html}{independent MillerCoors check}
 #' compares both models with and without assigning ABI's marginal costs to
 #' the merging products. It identifies the limiting brewer in each case.
 #'

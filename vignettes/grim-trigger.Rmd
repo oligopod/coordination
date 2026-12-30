@@ -11,14 +11,16 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", message = FALSE)
 ```
 
-A and B coordinate prices on two products. If B buys a third firm's
-product, will it still prefer to honor the agreement? Does the answer
-change if the agreement covers both firms' entire portfolios?
+After firm B acquires product 4, it needs a discount factor of **0.419**
+to sustain its existing agreement with A, which covers two products. If
+the agreement covers both firms' entire portfolios, B needs **0.889**.
+At a discount factor of **0.8**, B honors the narrower agreement and
+undercuts the broader one.
 
-Under Grim Trigger, a firm that undercuts its rival gains for one period
-and faces Bertrand competition thereafter. We compare the minimum
-discount factor each firm needs to sustain cooperation before and
-after the acquisition. A higher factor gives future profits more weight.
+Under Grim Trigger, a firm that undercuts the agreement gains for one
+period and faces Bertrand competition thereafter. The discount factor
+determines how much it values future profits. We compare the required
+factor before and after B acquires a third firm's product.
 
 ## Fit a Bertrand market and simulate the merger
 

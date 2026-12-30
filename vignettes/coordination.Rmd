@@ -21,7 +21,8 @@ us whether the rivals actually coordinate.
 
 ## Start from unilateral incentives
 
-Each firm initially sells one product. A buyer who switches from A to
+Each firm initially sells one product, labeled with the same letter as
+its owner. A buyer who switches from A to
 B after A raises its price now stays with the merged firm. We first
 solve for the Bertrand prices firms would charge independently, keeping
 demand and costs fixed. Those prices also apply if the agreement breaks
@@ -30,8 +31,9 @@ down.
 ```{r baseline}
 fit <- antitrust::calibrate("logit", "bertrand",
   prices = c(10, 12, 11, 9), shares = c(.25, .20, .18, .17),
-  margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4], insideSize = 1000)
-deal <- antitrust::counterfactual(ownership = c(Prod2 = "A"))
+  margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4], labels = LETTERS[1:4],
+  insideSize = 1000)
+deal <- antitrust::counterfactual(ownership = c(B = "A"))
 result <- antitrust::simulate(fit, deal)
 knitr::kable(data.frame(product = LETTERS[1:4],
   change_pct = 100 * antitrust::calcPriceDelta(result)), digits = 2,
@@ -89,7 +91,8 @@ each merger with its own fitted baseline.
 core <- coordination::core_fringe(
   prices = c(10, 12, 11, 9), shares = c(.25, .20, .18, .17),
   margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4],
-  corePre = c("A", "B"), conduct = "bertrand", insideSize = 1000)
+  corePre = c("A", "B"), conduct = "bertrand", labels = LETTERS[1:4],
+  insideSize = 1000)
 core_merger <- antitrust::simulate(core, deal)
 antitrust::compare(bertrand = result, core_fringe = core_merger,
                    outcomes = "price", market = FALSE, reference = "initial")
@@ -178,12 +181,21 @@ Check how closely the fit matches observed margins and whether firms satisfy
 the pricing conditions before and after the merger.
 
 ```{r checks}
-antitrust::calcDiagnostics(fit)
+observed <- c(.40, .38, .35, .25)
+fitted <- as.numeric(antitrust::calcMargins(fit, pre = TRUE))
+knitr::kable(data.frame(
+  product = LETTERS[1:4],
+  observed_pct = 100 * observed,
+  fitted_pct = 100 * fitted,
+  fitted_minus_observed_pp = 100 * (fitted - observed)
+), digits = 2, row.names = FALSE)
 checks <- antitrust::checkEquilibrium(result)
 checks[checks$check == "stationarity", c("stage", "product", "value", "status")]
 ```
 
 **Stationarity** means a tiny price change has no first-order profit benefit.
-Here all pricing checks pass, yet product 4's observed margin is about 33%
-below its fitted margin. `calcDiagnostics()` reports this as a positive gap
-relative to the fitted margin. An `unavailable` check gives no verdict.
+The fitted margin for D is
+`r sprintf("%.1f", 100 * (fitted[4] - observed[4]))` percentage points above
+the observed 25%. Passing the stationarity checks establishes that the
+simulated prices solve the fitted model's pricing equations. Comparing the
+margins checks how well that model fits the data.

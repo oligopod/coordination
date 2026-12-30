@@ -261,27 +261,44 @@ which also change after the merger.
 
 ## Advanced example with BLP random coefficients {#optional-blp-random-coefficients}
 
-The Logit examples above give consumers the same price sensitivity. BLP lets
-that sensitivity vary. This example uses Gauss–Hermite quadrature, a fixed set
-of sensitivity values and weights, to average over consumers.
+BLP lets price sensitivity vary across consumers. Revisit B's acquisition
+of product 4 with the same discount factor and two solved scenarios.
+Hold the distribution of price sensitivity fixed across the comparison.
+Seven Gauss–Hermite nodes approximate the average across consumers.
 
 ```{r blp, warning=FALSE}
-blp <- ple.blp(p, s, bertrand_margin, ownerPre = own, coalitionPre = 1:3,
-               slopes = list(alpha = alpha, sigma = .02),
-               integration = "gauss-hermite", nNodes = 7, timingParam = .4)
-calibration <- calcPriceLeadershipParams(blp)
-knitr::kable(data.frame(product = seq_along(p),
-  observed_share_pct = 100 * calibration$observedSharesPre,
-  fitted_share_pct = 100 * calibration$impliedSharesPre,
-  margin_gap_pp = 100 * calibration$marginResidualPre),
-  digits = 3, row.names = FALSE)
+blp_inputs <- list(
+  prices = p, shares = s, margins = bertrand_margin,
+  ownerPre = own, coalitionPre = 1:3,
+  slopes = list(alpha = alpha, sigma = .02),
+  integration = "gauss-hermite", nNodes = 7, timingParam = .4
+)
+blp_no_deal <- do.call(ple.blp, blp_inputs)
+blp_deal <- do.call(ple.blp, c(blp_inputs, list(
+  ownerPost = c("A", "A", "B", "B"), coalitionPost = 1:4
+)))
+without_blp <- antitrust::calcPrices(blp_no_deal, pre = FALSE)
+with_blp <- antitrust::calcPrices(blp_deal, pre = FALSE)
+knitr::kable(data.frame(
+  product = names(without_blp),
+  no_deal = as.numeric(without_blp),
+  deal = as.numeric(with_blp),
+  change_pct = 100 * as.numeric(with_blp / without_blp - 1)
+), digits = 2, row.names = FALSE, caption = "Prices at a discount factor of 0.4")
 ```
 
-`ple.blp()` takes previously estimated price coefficients and heterogeneity.
-When mean utilities are omitted, it solves for utilities that match observed
-shares. Fitted margins can still differ from the observations. Without a
-coalition margin, the constructor assumes a zero historical markup to recover
-costs.
+Product 4 rises from `r sprintf("%.2f", without_blp[4])` to
+`r sprintf("%.2f", with_blp[4])` per unit as it joins the agreement.
+The no-deal solve compares identical ownership vectors, which triggers
+an expected warning. When mean utilities are omitted, `ple.blp()`
+chooses them to match observed shares. Here we omit a coalition margin,
+so it recovers costs at zero historical supermarkup.
+
+```{r check-blp-merger, include=FALSE}
+for (scenario in list(blp_no_deal, blp_deal)) {
+  stopifnot(all(antitrust::checkEquilibrium(scenario)$status %in% c("pass", "info")))
+}
+```
 
 Mixed Logit portfolio profits can have multiple stationary points. The solver
 checks first-order residuals and searches for profitable deviations at markup

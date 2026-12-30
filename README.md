@@ -19,7 +19,8 @@ install.packages("coordination", repos = c(
 
 ## How do rivals respond to a merger?
 
-A buys B. Fit the same four products twice. In the first market, all
+Firm A acquires product B from firm B. The example uses the same letters
+for product labels and baseline owners. Fit the same four products twice. In the first market, all
 four firms set prices strategically. In the second, A and B form the
 strategic core. C and D form a competitive fringe and take the market
 price index as given. Each prediction measures the change from that
@@ -28,11 +29,12 @@ model’s own baseline.
 ```r
 library(coordination)
 market <- list(prices = c(10, 12, 11, 9), shares = c(.25, .20, .18, .17),
-  margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4], insideSize = 1000)
+  margins = c(.40, .38, .35, .25), ownerPre = LETTERS[1:4], labels = LETTERS[1:4],
+  insideSize = 1000)
 all_firms <- do.call(antitrust::calibrate, c(list("logit", "bertrand"), market))
 fringe <- do.call(core_fringe, c(market,
   list(corePre = c("A", "B"), conduct = "bertrand")))
-deal <- antitrust::counterfactual(ownership = c(Prod2 = "A"))
+deal <- antitrust::counterfactual(ownership = c(B = "A"))
 price_pct <- function(fit) {
   100 * antitrust::calcPriceDelta(antitrust::simulate(fit, deal))
 }
