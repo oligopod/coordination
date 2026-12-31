@@ -17,9 +17,13 @@
 #'   matrices are unsupported. \code{costs} accepts proportional changes in
 #'   the same full or named form. \code{exit} removes products by label or
 #'   index, or supplies a logical active-product mask. An exit persists.
+#'   Named logical masks must include every product once. Unnamed masks
+#'   use fitted order. Run \code{antitrust::model_capabilities(object)}
+#'   to inspect the game and \code{antitrust::validate_counterfactual(object, proposal)}
+#'   to check all steps before solving. Validation cannot certify convergence.
 #'   \code{leader} applies to Stackelberg models, and \code{core} to
 #'   core-fringe models. Each accepts firm IDs, product labels or indices,
-#'   or a logical product mask. With an omitted role field, each active firm
+#'   or a full logical product mask with FALSE for inactive products. With an omitted role field, each active firm
 #'   inherits a role if it contains a surviving product of a firm that held
 #'   that role before the step. Supply explicit roles to change that rule.
 #'   Use \code{character(0)} for no leaders or no core firms.
@@ -29,7 +33,9 @@
 #'   weight by 1.1. Changes compound across steps at fixed marginal costs
 #'   unless the step also changes costs.
 #'   These games keep fixed product dimensions and do not support entry.
-#' @return The solved native model for one step or an antitrust
+#' @return Validation returns the proposal invisibly. The capability table
+#'   lists each operation, status and reason. Simulation returns the solved
+#'   native model for one step or an antitrust
 #'   \code{\link[antitrust:CounterfactualPath-class]{CounterfactualPath}} for multiple steps. Resume
 #'   the path with \code{antitrust::simulate(path, next_change)} using only
 #'   the new steps. Reusing a proposal repeats all its changes. Each step
@@ -48,6 +54,7 @@
 #' antitrust::calcPrices(saving, pre = FALSE)
 #' round(antitrust::calcPrices(path), 3)
 #' @name coordination-counterfactuals
+#' @aliases validate_counterfactual,CoordinationPathFit-method model_capabilities,CoordinationPathFit-method
 #' @importClassesFrom antitrust Counterfactual CounterfactualPath StructuralFit
 #' @importMethodsFrom antitrust simulate simulate_steps validate_counterfactual
 #' @include Stackelberg.R CoreFringe.R
@@ -103,7 +110,7 @@ setClass("CoordinationPathFit", contains = "StructuralFit")
 .coord_path_roles <- function(value, owner, labels, active, inherited) {
   if (is.null(value)) return(inherited)
   if (is.logical(value)) {
-    value <- .coord_named_update(value, labels, active, rep(FALSE, length(labels)), "role")
+    value <- unname(antitrust::align_market_vector(value, labels, "role"))
     if (length(value) != length(labels) || anyNA(value)) {
       stop("a logical role mask must match the fitted products and contain no missing values")
     }
@@ -126,8 +133,15 @@ setClass("CoordinationPathFit", contains = "StructuralFit")
 .coord_path_active <- function(exit, labels, active) {
   if (is.null(exit)) return(active)
   n <- length(labels)
-  if (is.logical(exit)) return(.cf_subset(active & .cf_subset(exit, n), n))
-  if (is.character(exit)) exit <- match(exit, labels)
+  if (!is.null(dim(exit))) stop("'exit' must be a product vector")
+  if (is.logical(exit)) {
+    keep <- unname(antitrust::align_market_vector(exit, labels, "exit"))
+    return(.cf_subset(active & .cf_subset(keep, n), n))
+  }
+  if (is.character(exit)) {
+    if (anyDuplicated(labels)) stop("Use indices for duplicate product labels")
+    exit <- match(exit, labels)
+  }
   if (!is.numeric(exit) || any(!is.finite(exit)) ||
       any(exit < 1L | exit > n | exit != trunc(exit))) {
     stop("'exit' must contain valid product indices or labels")
@@ -217,7 +231,13 @@ setClass("CoordinationPathFit", contains = "StructuralFit")
   antitrust::setRetention(object, retentionPre = retention, retentionPost = retention)
 }
 
-.coord_path_step <- function(object, step, revenueRetentionPost = NULL) {
+.coord_role <- function(object) {
+  if (methods::is(object, "StackelbergLogit") || methods::is(object, "StackelbergCES"))
+    "leader" else "core"
+}
+
+# Validation and simulation use the same transition, up to the solver.
+.coord_prepare_step <- function(object, step) {
   changes <- step@changes
   labels <- object@labels
   active <- object@subset
@@ -227,23 +247,28 @@ setClass("CoordinationPathFit", contains = "StructuralFit")
   object <- .coord_change_quality(object, changes$quality, subset)
   change <- changes$costs
   if (is.null(change)) change <- numeric(length(labels))
-  if (!is.numeric(change) || any(!is.finite(change)) || any(change <= -1)) {
+  if (!is.numeric(change) || !is.null(dim(change)) || any(!is.finite(change)) || any(change <= -1)) {
     stop("'costs' must be finite proportional changes greater than -1")
   }
   change <- .coord_named_update(change, labels, active, numeric(length(labels)), "costs")
-  if (is.null(revenueRetentionPost)) revenueRetentionPost <- antitrust::getRetention(object)
+  if (length(change) != length(labels)) stop("'costs' must have one value per product")
+  role <- .coord_role(object)
+  prior <- if (role == "leader") object@leadersPre else object@corePre
+  inherited <- unique(owner[subset & pre_owner %in% prior])
+  firms <- .coord_path_roles(changes[[role]], owner, labels, subset, inherited)
+  list(object = object, owner = owner, subset = subset, change = change, firms = firms)
+}
 
-  if (methods::is(object, "StackelbergLogit") || methods::is(object, "StackelbergCES")) {
-    inherited <- unique(owner[subset & pre_owner %in% object@leadersPre])
-    leaders <- .coord_path_roles(changes$leader, owner, labels, subset, inherited)
-    stackelberg_simulate(object, ownerPost = owner, leadersPost = leaders,
-                        mcDelta = change, subset = subset,
+.coord_path_step <- function(object, step, revenueRetentionPost = NULL) {
+  s <- .coord_prepare_step(object, step)
+  if (is.null(revenueRetentionPost)) revenueRetentionPost <- antitrust::getRetention(object)
+  if (.coord_role(object) == "leader") {
+    stackelberg_simulate(s$object, ownerPost = s$owner, leadersPost = s$firms,
+                        mcDelta = s$change, subset = s$subset,
                         revenueRetentionPost = revenueRetentionPost)
   } else {
-    inherited <- unique(owner[subset & pre_owner %in% object@corePre])
-    core <- .coord_path_roles(changes$core, owner, labels, subset, inherited)
-    core_fringe_simulate(object, ownerPost = owner, corePost = core,
-                         mcDelta = change, subset = subset,
+    core_fringe_simulate(s$object, ownerPost = s$owner, corePost = s$firms,
+                         mcDelta = s$change, subset = s$subset,
                          revenueRetentionPost = revenueRetentionPost)
   }
 }
@@ -261,6 +286,8 @@ setClass("CoordinationPathFit", contains = "StructuralFit")
 
 setMethod("validate_counterfactual", "CoordinationPathFit", function(object, counterfactual) {
   if (!methods::is(counterfactual, "Counterfactual")) stop("supply a Counterfactual proposal")
+  methods::validObject(counterfactual)
+  state <- object@model
   allowed <- c("ownership", "costs", "exit", "quality", object@spec$role)
   for (step in counterfactual@steps) {
     unknown <- setdiff(names(step@changes), allowed)
@@ -268,8 +295,40 @@ setMethod("validate_counterfactual", "CoordinationPathFit", function(object, cou
       stop("this native coordination model does not support counterfactual field(s): ",
            paste(unknown, collapse = ", "))
     }
+    s <- .coord_prepare_step(state, step)
+    state <- s$object
+    state@firmOwnerPre <- s$owner
+    state@subset <- s$subset
+    if (object@spec$role == "leader") state@leadersPre <- s$firms else state@corePre <- s$firms
   }
   invisible(counterfactual)
+})
+
+.coord_fit <- function(object) {
+  demand <- if (methods::is(object, "Logit")) "logit" else "ces"
+  new("CoordinationPathFit", spec = list(demand = demand, role = .coord_role(object)),
+      model = .coord_path_state(object, pre = TRUE))
+}
+
+#' @rdname coordination-counterfactuals
+#' @param counterfactual A proposed sequence of changes.
+#' @exportMethod validate_counterfactual
+setMethod("validate_counterfactual", "CoordinationRoleModel", function(object, counterfactual) {
+  validate_counterfactual(.coord_fit(object), counterfactual)
+})
+
+#' @rdname coordination-counterfactuals
+#' @importFrom antitrust model_capabilities
+#' @exportMethod model_capabilities
+setMethod("model_capabilities", "CoordinationRoleModel", function(object) {
+  antitrust::capability_table(
+    supported = c("ownership", "costs", "exit", "quality", "path", .coord_role(object)),
+    conditional = c(welfare = "Supply market size for aggregate welfare."),
+    unavailable = c(entry = "Native games keep a fixed set of products."))
+})
+
+setMethod("model_capabilities", "CoordinationPathFit", function(object) {
+  model_capabilities(object@model)
 })
 
 setMethod("simulate_steps", "CoordinationPathFit", function(object, last_result, steps, ...) {
@@ -282,12 +341,8 @@ setMethod("simulate_steps", "CoordinationPathFit", function(object, last_result,
 setMethod("simulate", "CoordinationRoleModel",
           function(object, ownerPost = NULL, revenueRetentionPost = NULL, ...) {
   if (length(list(...))) stop("unsupported arguments for native coordination simulation")
-  demand <- if (methods::is(object, "Logit")) "logit" else "ces"
-  role <- if (methods::is(object, "StackelbergLogit") || methods::is(object, "StackelbergCES")) {
-    "leader"
-  } else "core"
-  initial <- .coord_path_state(object, pre = TRUE)
-  fit <- new("CoordinationPathFit", spec = list(demand = demand, role = role), model = initial)
+  fit <- .coord_fit(object)
+  initial <- fit@model
   validate_counterfactual(fit, ownerPost)
   results <- .coord_path_steps(initial, ownerPost@steps, revenueRetentionPost)
   if (length(results) == 1L) return(results[[1L]])

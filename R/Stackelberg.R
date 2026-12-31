@@ -285,6 +285,10 @@ stackelberg_simulate <- function(object, ownerPost = object@firmOwnerPost,
     stop("object must be a StackelbergLogit or StackelbergCES")
   }
   object <- antitrust::setRetention(object, retentionPost = revenueRetentionPost)
+  if (!is.null(names(subset)))
+    subset <- unname(antitrust::align_market_vector(subset, object@labels, "subset"))
+  if (!is.null(names(mcDelta)))
+    mcDelta <- unname(antitrust::align_market_vector(mcDelta, object@labels, "mcDelta"))
   if (!is.null(names(ownerPost))) {
     ownerPost <- .coord_ownership(ownerPost, object@labels, .coord_chain_subset(object, TRUE),
                                  object@firmOwnerPost)

@@ -627,6 +627,10 @@ core_fringe_simulate <- function(object, ownerPost = object@firmOwnerPost, coreP
   object <- antitrust::setRetention(object, retentionPost = revenueRetentionPost)
   if (!methods::is(object, "CoreFringeLogit") && !methods::is(object, "CoreFringeCES")) stop("object must be a CoreFringeLogit or CoreFringeCES")
   if (length(list(...))) stop("unsupported core-fringe simulation arguments: ", paste(names(list(...)), collapse = ", "))
+  if (!is.null(names(subset)))
+    subset <- unname(antitrust::align_market_vector(subset, object@labels, "subset"))
+  if (!is.null(names(mcDelta)))
+    mcDelta <- unname(antitrust::align_market_vector(mcDelta, object@labels, "mcDelta"))
   if (!is.null(names(ownerPost))) {
     ownerPost <- .coord_ownership(ownerPost, object@labels, .coord_chain_subset(object, TRUE),
                                  object@firmOwnerPost)

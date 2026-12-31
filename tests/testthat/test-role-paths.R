@@ -79,3 +79,45 @@ test_that("a signed input-rate path retains its domain and inactive products on 
   expect_lt(core_fringe_residuals(after)$max, 1e-6)
   expect_lt(core_fringe_residuals(after, FALSE)$max, 1e-6)
 })
+
+test_that("fitted role checks and simulation use the same product and firm identities", {
+  for (game in c("stackelberg", "core_fringe")) {
+    fit <- .role_path_fixture(game)
+    caps <- antitrust::model_capabilities(fit)
+    role <- if (game == "stackelberg") "leader" else "core"
+    expect_equal(caps$status[caps$operation == role], "supported")
+    expect_equal(caps$status[caps$operation == "entry"], "unavailable")
+    keep <- c(Prod3 = FALSE, Prod1 = TRUE, Prod4 = TRUE, Prod2 = TRUE)
+    roles <- c(Prod3 = FALSE, Prod1 = TRUE, Prod4 = FALSE, Prod2 = FALSE)
+    proposal <- function(mask) do.call(antitrust::counterfactual,
+      c(list(exit = keep), setNames(list(mask), role)))
+    named <- proposal(roles)
+    expect_identical(antitrust::validate_counterfactual(fit, named), named)
+    expect_equal(antitrust::simulate(fit, named)@pricePost,
+                 antitrust::simulate(fit, proposal(c(TRUE, FALSE, FALSE, FALSE)))@pricePost)
+    expect_error(antitrust::validate_counterfactual(fit, proposal(roles[-1])))
+    expect_error(antitrust::validate_counterfactual(fit, proposal(replace(roles, 1, TRUE))),
+                 "active")
+    expect_error(antitrust::validate_counterfactual(fit,
+      antitrust::counterfactual(exit = keep, quality = c(Prod3 = .05))), "inactive")
+    step <- antitrust::counterfactual(exit = keep, quality = c(Prod1 = .05))
+    path <- antitrust::add_step(step, costs = c(Prod2 = -.1))
+    expect_identical(antitrust::validate_counterfactual(fit, path), path)
+    bad <- antitrust::add_step(path, ownership = c(Prod3 = "B"))
+    expect_error(antitrust::validate_counterfactual(fit, bad), "inactive")
+    for (x in list(keep[-1], replace(keep, 1, NA), setNames(keep, rep("Prod1", 4)),
+                   setNames(keep, c("missing", names(keep)[-1]))))
+      expect_error(antitrust::validate_counterfactual(fit, antitrust::counterfactual(exit = x)))
+    solved <- antitrust::simulate(fit, path)
+    end <- antitrust::final_result(solved)
+    expect_identical(end@subset, c(TRUE, TRUE, FALSE, TRUE))
+    expect_equal(end@mcPost[2], fit@mcPre[2] * .9)
+    expect_error(antitrust::simulate(solved, antitrust::counterfactual(quality = c(Prod3 = .1))),
+                 "inactive")
+    next_step <- antitrust::counterfactual(exit = rev(keep), quality = c(Prod2 = .1))
+    resumed <- antitrust::final_result(antitrust::simulate(solved, next_step))
+    full <- antitrust::final_result(antitrust::simulate(fit, antitrust::add_step(path, next_step)))
+    expect_equal(resumed@pricePost, full@pricePost)
+    expect_equal(resumed@pricePre, end@pricePost)
+  }
+})
