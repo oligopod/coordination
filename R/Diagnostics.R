@@ -20,7 +20,8 @@ supportedModels <- function() {
   m$path <- m$interface %in% c("stackelberg", "core_fringe")
   m$ownership <- m$costs <- m$exit <- m$path | m$interface %in% c("ple", "ple.blp")
   m$simulate <- m$path
-  m$entry <- m$quality <- m$tariff <- m$quota <- FALSE
+  m$quality <- m$path
+  m$entry <- m$tariff <- m$quota <- FALSE
   m$welfare <- m$path
   m$validation <- ifelse(m$path, "role_stationarity",
     ifelse(m$conduct == "grim_trigger", "incentive_slack", "pricing_and_incentives"))

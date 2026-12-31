@@ -23,6 +23,11 @@
 #'   inherits a role if it contains a surviving product of a firm that held
 #'   that role before the step. Supply explicit roles to change that rule.
 #'   Use \code{character(0)} for no leaders or no core firms.
+#'   Supply \code{quality} as named proportional changes in the attractiveness
+#'   of surviving products. A change of 0.1 multiplies the choice weight by
+#'   1.1, adding \code{log1p(0.1)} to Logit utility or multiplying the CES
+#'   weight by 1.1. Changes compound across steps at fixed marginal costs
+#'   unless the step also changes costs.
 #'   These games keep fixed product dimensions and do not support entry.
 #' @return The solved native model for one step or an antitrust
 #'   \code{\link[antitrust:CounterfactualPath-class]{CounterfactualPath}} for multiple steps. Resume
@@ -61,7 +66,7 @@ setClass("CoordinationPathFit", contains = "StructuralFit")
 
 .coord_promoted_logit_shares <- function(object, active, revenue) {
   prices <- object@pricePre
-  shares <- .coord_logit_shares(object, prices, active)
+  shares <- .coord_logit_shares(.coord_demand_state(object, TRUE), prices, active)
   if (revenue) {
     spending <- prices[active] * shares[active]
     shares[active] <- spending / (sum(spending) + object@priceOutside * (1 - sum(shares)))
@@ -131,7 +136,36 @@ setClass("CoordinationPathFit", contains = "StructuralFit")
   .cf_subset(active, n)
 }
 
+# Antitrust's inherited CV and share methods use the same baseline attribute.
+# Numerical demand kernels read the slopes directly, so select the appropriate
+# copy before each pre-change calculation. Never re-estimate the slope or cost.
+.coord_demand_state <- function(object, pre) {
+  if (pre) {
+    before <- attr(object, "antitrust_meanval_pre", exact = TRUE)
+    if (!is.null(before)) object@slopes$meanval <- before
+  }
+  object
+}
+
+.coord_change_quality <- function(object, quality, active) {
+  if (is.null(quality)) return(object)
+  if (!is.numeric(quality) || !is.null(dim(quality)) || is.null(names(quality)) ||
+      any(!is.finite(quality)) || any(quality <= -1))
+    stop("'quality' requires named finite changes greater than -1")
+  before <- object@slopes$meanval
+  change <- .coord_named_update(quality, object@labels, active, numeric(length(before)), "quality")
+  ces <- methods::is(object, "CES")
+  after <- if (ces) before * (1 + change) else before + log1p(change)
+  if (any(!is.finite(after)) || (ces && any(after <= 0)))
+    stop("Quality change produced invalid demand weights")
+  attr(object, "antitrust_meanval_pre") <- before
+  object@slopes$meanval <- after
+  object
+}
+
 .coord_path_state <- function(object, pre) {
+  object <- .coord_demand_state(object, pre)
+  attr(object, "antitrust_meanval_pre") <- NULL
   active <- .coord_chain_subset(object, pre)
   prices <- if (pre) object@pricePre else object@pricePost
   prices[!active] <- NA_real_
@@ -190,6 +224,7 @@ setClass("CoordinationPathFit", contains = "StructuralFit")
   pre_owner <- object@firmOwnerPre
   owner <- .coord_ownership(changes$ownership, labels, active, pre_owner)
   subset <- .coord_path_active(changes$exit, labels, active)
+  object <- .coord_change_quality(object, changes$quality, subset)
   change <- changes$costs
   if (is.null(change)) change <- numeric(length(labels))
   if (!is.numeric(change) || any(!is.finite(change)) || any(change <= -1)) {
@@ -226,7 +261,7 @@ setClass("CoordinationPathFit", contains = "StructuralFit")
 
 setMethod("validate_counterfactual", "CoordinationPathFit", function(object, counterfactual) {
   if (!methods::is(counterfactual, "Counterfactual")) stop("supply a Counterfactual proposal")
-  allowed <- c("ownership", "costs", "exit", object@spec$role)
+  allowed <- c("ownership", "costs", "exit", "quality", object@spec$role)
   for (step in counterfactual@steps) {
     unknown <- setdiff(names(step@changes), allowed)
     if (length(unknown)) {

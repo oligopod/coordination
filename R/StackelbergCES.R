@@ -237,6 +237,7 @@ setMethod("calcMC", "StackelbergCES", function(object, pre = TRUE) {
 
 #' @rdname StackelbergLogit
 setMethod("calcMargins", "StackelbergCES", function(object, pre = TRUE, level = FALSE) {
+  object <- .coord_demand_state(object, pre)
   if (.coord_mixed_retention(object, pre)) return(.coord_retained_margins(object, pre, level))
   st <- .ces_active_state(object, pre)
   d <- .ces_demand_from_prices(object, st$prices, st$subset)

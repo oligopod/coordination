@@ -451,6 +451,7 @@ setMethod("calcMC", "CoreFringeLogit", .cf_costs)
 setMethod("calcMC", "CoreFringeCES", .cf_costs)
 
 setMethod("calcMargins", "CoreFringeLogit", function(object, pre = TRUE, level = FALSE) {
+  object <- .coord_demand_state(object, pre)
   if (.coord_mixed_retention(object, pre)) return(.coord_retained_margins(object, pre, level))
   st <- .cf_state(object, pre)
   d <- .coord_logit_shares(object, st$prices, st$subset)
@@ -460,6 +461,7 @@ setMethod("calcMargins", "CoreFringeLogit", function(object, pre = TRUE, level =
   .coord_logit_margins(object, st, dollar, level)
 })
 setMethod("calcMargins", "CoreFringeCES", function(object, pre = TRUE, level = FALSE) {
+  object <- .coord_demand_state(object, pre)
   if (.coord_mixed_retention(object, pre)) return(.coord_retained_margins(object, pre, level))
   st <- .cf_state(object, pre)
   d <- .ces_demand_from_prices(object, st$prices, st$subset)
@@ -492,6 +494,7 @@ setMethod("calcShares", "CoreFringeLogit", function(object, pre = TRUE,
 })
 
 setMethod("calcPrices", "CoreFringeLogit", function(object, pre = TRUE, isMax = FALSE, subset, ...) {
+  object <- .coord_demand_state(object, pre)
   if (isTRUE(isMax)) stop("isMax = TRUE is not implemented for CoreFringeLogit")
   if (missing(subset)) subset <- .coord_chain_subset(object, pre)
   subset <- .cf_subset(subset, length(object@shares))
@@ -520,6 +523,7 @@ setMethod("calcPrices", "CoreFringeLogit", function(object, pre = TRUE, isMax = 
   out
 })
 setMethod("calcPrices", "CoreFringeCES", function(object, pre = TRUE, isMax = FALSE, subset, ...) {
+  object <- .coord_demand_state(object, pre)
   if (isTRUE(isMax)) stop("isMax = TRUE is not implemented for CoreFringeCES")
   if (missing(subset)) subset <- .coord_chain_subset(object, pre)
   subset <- .cf_subset(subset, length(object@shares))
@@ -540,6 +544,7 @@ setMethod("calcPrices", "CoreFringeCES", function(object, pre = TRUE, isMax = FA
 #' @noRd
 #' @export
 core_fringe_residuals <- function(object, pre = TRUE, prices = NULL) {
+  object <- .coord_demand_state(object, pre)
   if (!methods::is(object, "CoreFringeLogit") && !methods::is(object, "CoreFringeCES")) stop("object must be a CoreFringeLogit or CoreFringeCES")
   st <- .cf_state(object, pre); n <- length(object@shares)
   allowReal <- methods::is(object, "CoreFringeLogit") &&

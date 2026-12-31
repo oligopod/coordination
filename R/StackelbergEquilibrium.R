@@ -127,6 +127,7 @@ NULL
 setMethod("calcPrices", "StackelbergLogit", function(object, pre = TRUE,
                                                        isMax = FALSE, subset,
                                                        method = c("analytic", "implicit"), ...) {
+  object <- .coord_demand_state(object, pre)
   subset <- .sk_active(object, pre, subset)
   method <- match.arg(method)
   if (.coord_mixed_retention(object, pre, subset)) {
@@ -176,6 +177,7 @@ setMethod("calcPrices", "StackelbergLogit", function(object, pre = TRUE,
 setMethod("calcPrices", "StackelbergCES", function(object, pre = TRUE,
                                                        isMax = FALSE, subset,
                                                        method = c("analytic", "implicit"), ...) {
+  object <- .coord_demand_state(object, pre)
   subset <- .sk_active(object, pre, subset); method <- match.arg(method)
   if (.coord_mixed_retention(object, pre, subset)) {
     out <- rep(NA_real_, length(subset)); out[subset] <- .coord_retained_root(object, pre, subset)
@@ -382,6 +384,7 @@ setMethod("calcPrices", "StackelbergCES", function(object, pre = TRUE,
 #' @export
 stackelberg_followers <- function(object, leaderActions, pre = TRUE, start = NULL,
                                   subset = NULL) {
+  object <- .coord_demand_state(object, pre)
   if (methods::is(object, "StackelbergCES")) {
     return(.ces_stackelberg_followers(object, leaderActions, pre, start, subset))
   }
