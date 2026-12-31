@@ -1,3 +1,9 @@
+# coordination 0.1.1.9011
+
+- Named exit masks now follow product labels in native role games.
+  Inspect the fitted game with `antitrust::model_capabilities()` and
+  check a full proposal with `antitrust::validate_counterfactual()`.
+
 # coordination 0.1.1.9009
 
 - Core-fringe CES calibration warns when the estimated elasticity reaches

@@ -2,13 +2,23 @@
 % Please edit documentation in R/RoleCounterfactuals.R
 \name{coordination-counterfactuals}
 \alias{coordination-counterfactuals}
+\alias{validate_counterfactual,CoordinationPathFit-method}
+\alias{model_capabilities,CoordinationPathFit-method}
+\alias{validate_counterfactual,CoordinationRoleModel-method}
+\alias{model_capabilities,CoordinationRoleModel-method}
 \alias{simulate,CoordinationRoleModel-method}
 \title{Simulate a counterfactual path in a native coordination game}
 \usage{
+\S4method{validate_counterfactual}{CoordinationRoleModel}(object, counterfactual)
+
+\S4method{model_capabilities}{CoordinationRoleModel}(object)
+
 \S4method{simulate}{CoordinationRoleModel}(object, ownerPost = NULL, revenueRetentionPost = NULL, ...)
 }
 \arguments{
 \item{object}{A native Stackelberg or core-fringe model.}
+
+\item{counterfactual}{A proposed sequence of changes.}
 
 \item{ownerPost}{A \code{\link[antitrust:Counterfactual-class]{Counterfactual}} proposal.}
 
@@ -19,7 +29,9 @@ Later steps retain this vector. Use \code{stackelberg_simulate()} or
 \item{...}{Reserved.}
 }
 \value{
-The solved native model for one step or an antitrust
+Validation returns the proposal invisibly. The capability table
+  lists each operation, status and reason. Simulation returns the solved
+  native model for one step or an antitrust
   \code{\link[antitrust:CounterfactualPath-class]{CounterfactualPath}} for multiple steps. Resume
   the path with \code{antitrust::simulate(path, next_change)} using only
   the new steps. Reusing a proposal repeats all its changes. Each step
@@ -39,9 +51,13 @@ Use \code{ownership} for a full positional firm-ID vector or a
   matrices are unsupported. \code{costs} accepts proportional changes in
   the same full or named form. \code{exit} removes products by label or
   index, or supplies a logical active-product mask. An exit persists.
+  Named logical masks must include every product once. Unnamed masks
+  use fitted order. Run \code{antitrust::model_capabilities(object)}
+  to inspect the game and \code{antitrust::validate_counterfactual(object, proposal)}
+  to check all steps before solving. Validation cannot certify convergence.
   \code{leader} applies to Stackelberg models, and \code{core} to
   core-fringe models. Each accepts firm IDs, product labels or indices,
-  or a logical product mask. With an omitted role field, each active firm
+  or a full logical product mask with FALSE for inactive products. With an omitted role field, each active firm
   inherits a role if it contains a surviving product of a firm that held
   that role before the step. Supply explicit roles to change that rule.
   Use \code{character(0)} for no leaders or no core firms.
@@ -51,9 +67,6 @@ Use \code{ownership} for a full positional firm-ID vector or a
   weight by 1.1. Changes compound across steps at fixed marginal costs
   unless the step also changes costs.
   These games keep fixed product dimensions and do not support entry.
-}
-\seealso{
-See \dQuote{Follow a merger with cost savings} in \code{vignette("role-games", package = "coordination")}.
 }
 \examples{
 fit <- core_fringe(
@@ -66,4 +79,7 @@ path <- antitrust::simulate(fit, proposal)
 saving <- antitrust::result_at(path, "Saving")
 antitrust::calcPrices(saving, pre = FALSE)
 round(antitrust::calcPrices(path), 3)
+}
+\seealso{
+See \dQuote{Follow a merger with cost savings} in \code{vignette("role-games", package = "coordination")}.
 }
