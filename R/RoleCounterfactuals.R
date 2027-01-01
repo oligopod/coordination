@@ -9,8 +9,11 @@
 #' @param object A native Stackelberg or core-fringe model.
 #' @param ownerPost A \code{\link[antitrust:Counterfactual-class]{Counterfactual}} proposal.
 #' @param revenueRetentionPost Optional revenue retention for the first step.
-#'   Later steps retain this vector. Use \code{stackelberg_simulate()} or
+#'   Later steps retain this vector. Recorded paths require the fitted
+#'   retention to remain unchanged. Use \code{stackelberg_simulate()} or
 #'   \code{core_fringe_simulate()} for the original one-step interface.
+#' @param return_path Return a one-step \code{CounterfactualPath} instead of
+#'   the solved native model. Supported for CoreFringeLogit Bertrand models.
 #' @param ... Reserved.
 #' @details Use \code{ownership} for a full positional firm-ID vector or a
 #'   named vector of partial updates keyed by active product label. Ownership
@@ -35,8 +38,9 @@
 #'   These games keep fixed product dimensions and do not support entry.
 #' @return Validation returns the proposal invisibly. The capability table
 #'   lists each operation, status and reason. Simulation returns the solved
-#'   native model for one step or an antitrust
-#'   \code{\link[antitrust:CounterfactualPath-class]{CounterfactualPath}} for multiple steps. Resume
+#'   native model by default. Set \code{return_path = TRUE} for a one-step
+#'   CoreFringeLogit Bertrand history, or supply multiple steps to receive an
+#'   antitrust \code{\link[antitrust:CounterfactualPath-class]{CounterfactualPath}}. Resume
 #'   the path with \code{antitrust::simulate(path, next_change)} using only
 #'   the new steps. Reusing a proposal repeats all its changes. Each step
 #'   compares with the previous state. A cost-only step has no new merging
@@ -336,16 +340,55 @@ setMethod("simulate_steps", "CoordinationPathFit", function(object, last_result,
   list(results = .coord_path_steps(initial, steps))
 })
 
+#' @importFrom antitrust restore_market
+#' @exportMethod restore_market
+setMethod("restore_market", "CoordinationPathFit", function(object, result = NULL) {
+  if (!.recordable_core(object@model)) stop("Unsupported coordination history")
+  antitrust::restore_market(object@model, result)
+})
+
+.recordable_core <- function(model) {
+  identical(class(model)[[1L]], "CoreFringeLogit") && isTRUE(model@output) &&
+    identical(model@conduct, "bertrand")
+}
+
+#' @exportMethod restore_market
+setMethod("restore_market", "CoreFringeLogit", function(object, result = NULL) {
+  if (!.recordable_core(object)) stop("Unsupported core-fringe history")
+  if (is.null(result)) return(.coord_path_state(object, pre = TRUE))
+  if (!.recordable_core(result)) {
+    stop("restore_market supports only CoreFringeLogit Bertrand results")
+  }
+  .coord_path_state(result, pre = FALSE)
+})
+
 #' @rdname coordination-counterfactuals
 #' @exportMethod simulate
 setMethod("simulate", "CoordinationRoleModel",
-          function(object, ownerPost = NULL, revenueRetentionPost = NULL, ...) {
+          function(object, ownerPost = NULL, revenueRetentionPost = NULL,
+                   return_path = FALSE, ...) {
   if (length(list(...))) stop("unsupported arguments for native coordination simulation")
+  if (length(return_path) != 1L || is.na(return_path) || !is.logical(return_path))
+    stop("'return_path' must be TRUE or FALSE")
+  recordable <- .recordable_core(object)
+  if (return_path && !recordable)
+    stop("return_path is supported only for CoreFringeLogit Bertrand models")
+  retention_recordable <- TRUE
+  if (recordable && !is.null(revenueRetentionPost)) {
+    requested <- tryCatch(as.numeric(revenueRetentionPost), error = function(e) NULL)
+    fitted <- as.numeric(antitrust::getRetention(object, TRUE))
+    retention_recordable <- !is.null(requested) &&
+      length(requested) == length(fitted) && all(is.finite(requested)) &&
+      all(requested > 0) && isTRUE(all.equal(requested, fitted))
+    if (return_path && !retention_recordable)
+      stop("return_path cannot record a revenueRetentionPost change")
+  }
   fit <- .coord_fit(object)
   initial <- fit@model
   validate_counterfactual(fit, ownerPost)
   results <- .coord_path_steps(initial, ownerPost@steps, revenueRetentionPost)
-  if (length(results) == 1L) return(results[[1L]])
-  new("CounterfactualPath", initial = initial, steps = ownerPost@steps,
-      results = results, diagnostics = list(fit = fit))
+  if (length(results) == 1L && !return_path) return(results[[1L]])
+  path <- new("CounterfactualPath", initial = initial, steps = ownerPost@steps,
+              results = results, diagnostics = list(fit = fit))
+  if (recordable && retention_recordable) antitrust::record_history(path) else path
 })
