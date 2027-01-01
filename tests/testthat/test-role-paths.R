@@ -121,3 +121,59 @@ test_that("fitted role checks and simulation use the same product and firm ident
     expect_equal(resumed@pricePre, end@pricePost)
   }
 })
+
+test_that("CoreFringe Logit Bertrand history restores a clean market state", {
+  fit <- core_fringe(
+    prices = c(2, 2.2, 2.4), shares = c(.24, .19, .13),
+    ownerPre = c("A", "B", "C"), corePre = "A", alpha = 1.3,
+    insideSize = 100, priceOutside = .2
+  )
+  proposal <- antitrust::counterfactual(
+    ownership = c(Prod2 = "A"), costs = c(Prod2 = -.08), label = "Merger"
+  )
+
+  ordinary <- antitrust::simulate(fit, proposal)
+  path <- antitrust::simulate(fit, proposal, return_path = TRUE)
+  expect_s4_class(ordinary, "CoreFringeLogit")
+  expect_s4_class(path, "CounterfactualPath")
+  expect_equal(antitrust::final_result(path)@pricePost, ordinary@pricePost)
+  expect_equal(path@initial@pricePre, fit@pricePre)
+  expect_equal(path@initial@firmOwnerPre, fit@firmOwnerPre)
+  expect_equal(path@initial@subset, fit@subset)
+  expect_equal(path@initial@corePre, fit@corePre)
+  expect_equal(antitrust::restore_market(fit, fit)@firmOwnerPre, fit@firmOwnerPre)
+
+  next_change <- antitrust::counterfactual(costs = c(Prod3 = -.05))
+  resumed <- antitrust::simulate(path, next_change)
+  before <- antitrust::final_result(path)
+  after <- antitrust::final_result(resumed)
+  expect_equal(after@pricePre[after@subset], before@pricePost[before@subset])
+  expect_equal(after@mcPre[after@subset], before@mcPost[before@subset])
+  expect_equal(after@firmOwnerPre, before@firmOwnerPost)
+  expect_equal(after@corePre, before@corePost)
+  expect_lt(core_fringe_residuals(after, pre = TRUE)$max, 1e-6)
+  expect_lt(core_fringe_residuals(after, pre = FALSE)$max, 1e-6)
+
+  expect_error(
+    antitrust::simulate(fit, proposal, revenueRetentionPost = c(.8, 1, 1),
+                        return_path = TRUE),
+    "revenueRetentionPost change"
+  )
+  two_steps <- antitrust::add_step(proposal, costs = c(Prod3 = -.05))
+  legacy_path <- antitrust::simulate(
+    fit, two_steps, revenueRetentionPost = c(.8, 1, 1)
+  )
+  expect_null(legacy_path@diagnostics$history)
+  expect_equal(antitrust::getRetention(antitrust::final_result(legacy_path)),
+               c(.8, 1, 1))
+})
+
+test_that("history recording rejects unsupported native games", {
+  fit <- .role_path_fixture("core_fringe", "ces")
+  proposal <- antitrust::counterfactual(costs = c(Prod1 = -.05))
+  expect_error(antitrust::simulate(fit, proposal, return_path = TRUE),
+               "CoreFringeLogit Bertrand")
+  fit <- .role_path_fixture("stackelberg", "logit")
+  expect_error(antitrust::simulate(fit, proposal, return_path = TRUE),
+               "CoreFringeLogit Bertrand")
+})

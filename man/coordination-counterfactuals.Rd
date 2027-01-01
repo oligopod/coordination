@@ -2,6 +2,8 @@
 % Please edit documentation in R/RoleCounterfactuals.R
 \name{coordination-counterfactuals}
 \alias{coordination-counterfactuals}
+\alias{restore_market,CoreFringeLogit-method}
+\alias{restore_market,CoordinationPathFit-method}
 \alias{validate_counterfactual,CoordinationPathFit-method}
 \alias{model_capabilities,CoordinationPathFit-method}
 \alias{validate_counterfactual,CoordinationRoleModel-method}
@@ -13,7 +15,7 @@
 
 \S4method{model_capabilities}{CoordinationRoleModel}(object)
 
-\S4method{simulate}{CoordinationRoleModel}(object, ownerPost = NULL, revenueRetentionPost = NULL, ...)
+\S4method{simulate}{CoordinationRoleModel}(object, ownerPost = NULL, revenueRetentionPost = NULL, return_path = FALSE, ...)
 }
 \arguments{
 \item{object}{A native Stackelberg or core-fringe model.}
@@ -23,16 +25,21 @@
 \item{ownerPost}{A \code{\link[antitrust:Counterfactual-class]{Counterfactual}} proposal.}
 
 \item{revenueRetentionPost}{Optional revenue retention for the first step.
-Later steps retain this vector. Use \code{stackelberg_simulate()} or
+Later steps retain this vector. Recorded paths require fitted retention to
+remain unchanged. Use \code{stackelberg_simulate()} or
 \code{core_fringe_simulate()} for the original one-step interface.}
+
+\item{return_path}{Return a one-step \code{CounterfactualPath} instead of the
+solved native model. Supported for CoreFringeLogit Bertrand models.}
 
 \item{...}{Reserved.}
 }
 \value{
 Validation returns the proposal invisibly. The capability table
   lists each operation, status and reason. Simulation returns the solved
-  native model for one step or an antitrust
-  \code{\link[antitrust:CounterfactualPath-class]{CounterfactualPath}} for multiple steps. Resume
+  native model by default. Set \code{return_path = TRUE} for a one-step
+  CoreFringeLogit Bertrand history, or supply multiple steps to receive an
+  antitrust \code{\link[antitrust:CounterfactualPath-class]{CounterfactualPath}}. Resume
   the path with \code{antitrust::simulate(path, next_change)} using only
   the new steps. Reusing a proposal repeats all its changes. Each step
   compares with the previous state. A cost-only step has no new merging
